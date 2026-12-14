@@ -387,6 +387,21 @@ tr:hover .ed-dsc,.ed-dsc:focus-visible{opacity:1;border-color:var(--line2);backg
 .pres-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--warn) 55%,var(--line));background:var(--warn-soft);border-radius:var(--r-sm);color:var(--ink)}
 .pres-bar>.ico{color:var(--warn);flex:none;width:20px;height:20px}.pres-bar>div{flex:1}.pres-bar small{color:var(--ink2);font-size:.82em}
 .pres-bar.saved{border-color:color-mix(in srgb,var(--bad) 50%,var(--line));background:var(--bad-soft)}.pres-bar.saved>.ico{color:var(--bad)}
+.modal.wide{width:min(1120px,100%)}
+.pt-tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:10px 12px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px}
+.pt-tools .fld{min-width:220px}.pt-btns{display:flex;gap:6px;margin-inline-start:auto}
+.pt{columns:2 340px;column-gap:14px}
+.pt>.pt-grp{break-inside:avoid;border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px;background:var(--surface);display:inline-block;width:100%}
+.pt>.pt-grp>.pt-row{background:var(--surface2);border-bottom:1px solid var(--line);font-weight:600;padding:8px 12px}
+.pt>.pt-grp.leaf>.pt-row{border-bottom:0}
+.pt-kids{padding:4px 0}
+.pt-row{display:flex;align-items:center;gap:8px;padding:4px 12px;cursor:pointer;font-size:.92em;line-height:1.45}
+.pt-row:hover{background:var(--surface2)}
+.pt-row input{width:16px;height:16px;flex:none;accent-color:var(--chart);margin:0}
+.pt-row small{margin-inline-start:auto;color:var(--muted);font-size:.78em;font-weight:400}
+.pt-row.l1{padding-inline-start:16px}.pt-grp.l1>.pt-row{font-weight:600}
+.pt-grp.l1>.pt-kids{padding:0 0 4px}.pt-row.l2{padding-inline-start:44px;color:var(--ink2)}
+.chip.pchip{padding:2px 9px}.chip.pchip small{color:var(--muted);font-size:.8em}.chip.pchip.full{border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
 /* ---------- dashboard ---------- */
 .dhead{display:flex;align-items:center;gap:16px;padding:4px 2px 18px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .dhead img{height:44px;width:auto;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
@@ -582,7 +597,7 @@ const showIn = (a, k) => !!a && showList(a).includes(k);
 const CURW = { EGP: ["جنيه مصري", "قرش"], USD: ["دولار أمريكي", "سنت"], SAR: ["ريال سعودي", "هللة"], EUR: ["يورو", "سنت"], AED: ["درهم إماراتي", "فلس"] };
 
 /* ================= state ================= */
-const COLS = ["accounts", "banks", "bankAccounts", "currencies", "rates", "costCenters", "journalTypes", "assetCats", "entries", "depRuns", "recons", "settings", "attachments", "chequeBooks", "taxCodes", "periods", "pos", "leases"];
+const COLS = ["permTpl", "accounts", "banks", "bankAccounts", "currencies", "rates", "costCenters", "journalTypes", "assetCats", "entries", "depRuns", "recons", "settings", "attachments", "chequeBooks", "taxCodes", "periods", "pos", "leases"];
 const S = {
   sb: null, session: null, profile: null, users: [],
   col: Object.fromEntries(COLS.map(c => [c, []])),
@@ -600,6 +615,7 @@ const sbErr = e => {
   const m = (e && (e.message || e.error_description || e.msg)) || String(e);
   const nk = /NO_PERM_KIND:(\w*)/.exec(m); if (nk) return new Error(`ليست لديك صلاحية تسجيل أو تعديل أو حذف هذا النوع من القيود (${ENTRY_KINDS[nk[1]] || nk[1] || "قيد"})`);
   const ub = /UNBALANCED:(\S*)/.exec(m); if (ub) return new Error(`القيد ${ub[1]} غير متوازن (المدين لا يساوي الدائن)؛ لم يُحفظ`);
+  if (/NO_PERM_DESC/.test(m)) return new Error("ليست لديك صلاحية تعديل بيان القيود من كشف الحساب");
   const rc = /RECONCILED:(\S*)/.exec(m); if (rc) return new Error(`القيد ${rc[1]} يتضمن حركة تمت مطابقتها بنكياً؛ لا يمكن تعديل مبالغه أو حذفه إلا بعد إلغاء ترحيل المطابقة`);
   const pc = /PERIOD_CLOSED:(\d{4}-\d{2})/.exec(m); if (pc) return new Error(`الفترة ${pc[1]} مقفلة؛ لا يمكن تسجيل أو تعديل أو حذف قيود فيها إلا بعد فتحها من شاشة "إقفال الشهور والسنوات"`);
   if (/row-level security|permission denied|violates/i.test(m)) return new Error("ليست لديك صلاحية لتنفيذ هذه العملية");
@@ -708,7 +724,50 @@ async function savePrefs(p) {
 }
 
 /* ================= permissions ================= */
-const can = p => !!S.profile && S.profile.active !== false && (S.profile.is_admin || (S.profile.perms || []).includes(p));
+/* permissions are a tree of dotted keys (e.g. "vouchers.rv.post"). Holding a key grants everything under it;
+   asking for a group ("vouchers") is true when any key inside it is held (used to show the group / reach its screens). */
+const permHit = (perms, p) => perms.some(q => q === p || p.startsWith(q + ".") || q.startsWith(p + "."));
+const can = p => !!S.profile && S.profile.active !== false && (S.profile.is_admin || permHit(S.profile.perms || [], p));
+const VP = ["vouchers", "assets"]; const vk = k => String(k || "").toLowerCase();
+/* permission to act on an entry kind: act = draft | post | del */
+const canK = (kind, act) => { kind = String(kind || "JV").toUpperCase();
+  if (kind === "AST") return can("assets.ast"); if (kind === "DEP") return can("assets.dep"); if (kind === "ALC") return can("alloc"); if (kind === "REC") return can("recon") || can("reconPost");
+  if (kind === "REV") return can("reverse"); if (kind === "CLS" || kind === "OP") return can("master.yearEnd");
+  return act === "draft" ? can(`vouchers.${vk(kind)}.draft`) || can(`vouchers.${vk(kind)}.post`) : can(`vouchers.${vk(kind)}.${act}`); };
+const PERM_TREE = [
+  { k: "master", l: "إعدادات النظام", c: [["master.accounts", "شجرة الحسابات"], ["master.banks", "تكويد البنوك والحسابات"], ["master.currencies", "العملات وأسعار الصرف"], ["master.costCenters", "مراكز التكلفة"], ["master.assetCats", "فئات الأصول"], ["master.chequeBooks", "دفاتر الشيكات"], ["master.taxCodes", "أكواد الضرائب"], ["master.journalTypes", "أنواع اليوميات ورموزها"], ["master.periods", "إقفال الشهور والسنوات"], ["master.yearEnd", "إقفال السنة وترحيل الأرصدة"], ["master.company", "بيانات الشركة"], ["master.backup", "النسخ الاحتياطي"]] },
+  { k: "vouchers", l: "السندات والقيود", c: [
+    ...[["rv", "سند قبض"], ["pv", "سند صرف"], ["jv", "قيد يومية"], ["si", "فاتورة مبيعات"], ["pi", "فاتورة مشتريات"]].map(([k, l]) => ({ k: "vouchers." + k, l, c: [["vouchers." + k + ".post", "حفظ وترحيل"], ["vouchers." + k + ".draft", "حفظ كمسودة"], ["vouchers." + k + ".del", "حذف"]] })),
+    ["vouchers.po", "أوامر الشراء"], ["vouchers.journal", "دفتر القيود"], ["vouchers.instruments", "الشيكات والحوالات"],
+    ["vouchers.descEdit", "تعديل بيان السطر من كشف الحساب (حتى للقيود المطابَقة أو في فترة مقفلة)"]] },
+  { k: "reverse", l: "عكس القيود" },
+  { k: "bank", l: "المطابقة البنكية", c: [["recon", "إعداد المطابقة البنكية"], ["reconPost", "ترحيل المطابقة وإلغاء ترحيلها"]] },
+  { k: "alloc", l: "توزيع المصروفات العمومية" },
+  { k: "assets", l: "الأصول الثابتة", c: [["assets.reg", "سجل الأصول"], ["assets.ast", "قيد الأصول"], ["assets.dep", "تشغيل الإهلاك"], ["assets.cc", "تغيير مركز تكلفة الأصل"], ["assets.close", "إقفال الأصول"]] },
+  { k: "leases", l: "العقود الإيجارية", c: [["leases.manage", "إضافة العقود وتعديلها"], ["leases.due", "الإيجارات المستحقة وتسجيل السداد"], ["leases.paid", "تقرير المسدد شهرياً"], ["leases.accrue", "قيود الاستحقاق الشهرية"]] },
+  { k: "reports.tax", l: "الضرائب", c: [["reports.tax.sum", "الإقرار الضريبي (مجمع)"], ["reports.tax.det", "تقرير الضرائب التفصيلي"]] },
+  { k: "reports.rep", l: "كشوف الحساب", c: [["reports.rep.stmt", "كشف حساب تفصيلي"], ["reports.rep.balances", "كشف حساب بأرصدة الإغلاق"], ["reports.rep.ccStmt", "كشف حساب مراكز التكلفة"], ["reports.rep.tb", "ميزان المراجعة"]] },
+  { k: "reports.fs", l: "القوائم المالية", c: [["reports.fs.bs", "قائمة المركز المالي"], ["reports.fs.pl", "قائمة الأرباح أو الخسائر"], ["reports.fs.cf", "قائمة التدفقات النقدية"]] },
+  { k: "users", l: "المستخدمون والصلاحيات" },
+  { k: "home", l: "كروت الشاشة الرئيسية", c: [["home.cash", "النقدية والبنوك"], ["home.banks", "أرصدة البنوك المطابقة"], ["home.leases", "الإيجارات"], ["home.parties", "العملاء والموردون وأكبر الأرصدة"], ["home.assets", "الأصول الثابتة"], ["home.tax", "الضرائب"], ["home.pl", "الإيرادات والمصروفات وصافي الربح"]] }];
+/* every leaf key of the tree, in order */
+const permLeaves = (n = PERM_TREE) => n.flatMap(x => (Array.isArray(x) ? [x[0]] : x.c ? permLeaves(x.c) : [x.k]));
+/* home cards: users saved before card permissions existed (no "home…" key at all) still see every card */
+const homeOk = k => !!S.profile && (S.profile.is_admin || !(S.profile.perms || []).some(p => p === "home" || p.startsWith("home.")) || can("home." + k));
+/* ready-made permission sets; the administrator can also save their own */
+const PERM_TPL = [
+  { id: "_acc", name: "محاسب", perms: ["vouchers.rv", "vouchers.pv", "vouchers.jv", "vouchers.si", "vouchers.pi", "vouchers.po", "vouchers.journal", "vouchers.instruments", "vouchers.descEdit", "recon", "assets.reg", "assets.ast", "leases.due", "leases.paid", "reports", "home"] },
+  { id: "_senior", name: "رئيس حسابات", perms: ["vouchers", "reverse", "recon", "reconPost", "alloc", "assets", "leases", "reports", "home", "master.accounts", "master.costCenters", "master.banks", "master.currencies", "master.chequeBooks"] },
+  { id: "_view", name: "اطلاع فقط", perms: ["vouchers.journal", "assets.reg", "leases.paid", "reports", "home"] },
+  { id: "_mgr", name: "مدير مالي (كل الصلاحيات عدا إدارة المستخدمين)", perms: ["master", "vouchers", "reverse", "recon", "reconPost", "alloc", "assets", "leases", "reports", "home"] }];
+/* the permission each screen needs */
+const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
+  rv: "vouchers.rv", pv: "vouchers.pv", jv: "vouchers.jv", si: "vouchers.si", pi: "vouchers.pi", poList: "vouchers.po", po: "vouchers.po", journal: "vouchers.journal", instruments: "vouchers.instruments", recon: "recon", reconEdit: "recon", alloc: "alloc",
+  assetReg: "assets.reg", ast: "assets.ast", depRun: "assets.dep", depNew: "assets.dep", leases: "leases.manage", leaseDue: "leases.due", leasePaid: "leases.paid",
+  taxSum: "reports.tax.sum", taxDet: "reports.tax.det", stmt: "reports.rep.stmt", balances: "reports.rep.balances", ccStmt: "reports.rep.ccStmt", tb: "reports.rep.tb", bs: "reports.fs.bs", pl: "reports.fs.pl", cf: "reports.fs.cf" };
+/* screens other permissions also open (e.g. the journal for anyone who can reverse) */
+const VIEW_ALT = { journal: () => can("reverse") || ["rv", "pv", "jv", "si", "pi"].some(k => can("vouchers." + k)), leaseDue: () => can("leases.manage"), recon: () => can("reconPost"), reconEdit: () => can("reconPost"), instruments: () => can("recon") || can("reconPost"), leases: () => can("leases.due") || can("leases.accrue") };
+const viewOk = k => !VIEW_PERM[k] || can(VIEW_PERM[k]) || !!VIEW_ALT[k]?.();
 
 /* ================= indexing ================= */
 function reindex() {
@@ -908,7 +967,7 @@ const NAV = [
 ];
 const V = {};
 const navLabel = k => { for (const g of NAV) { for (const [kk, l] of g.items) if (kk === k) return [g.label, l]; if (g.hidden?.[k]) return [g.label, g.hidden[k]]; } return k === "me" ? ["", "حسابي والإعدادات"] : ["", "الرئيسية"]; };
-const itemOk = (g, i) => can(i[2] || g.perm) || (i[0] === "journal" && (can("reports") || can("reverse"))) || (i[0] === "leaseDue" && (can("reports") || can("vouchers"))) || (i[0] === "recon" && can("reconPost")) || (i[0] === "instruments" && (can("recon") || can("reconPost")));
+const itemOk = (g, i) => viewOk(i[0]);
 const groupVisible = g => g.items.some(i => itemOk(g, i));
 function renderSide() {
   const s = settings();
@@ -928,7 +987,7 @@ function render() {
   $("#crumb").textContent = g; $("#title").textContent = v.title?.(S.params) || l;
   renderSide();
   const el = $("#view");
-  if (v.perm && !can(v.perm) && !(v.perm2 && can(v.perm2))) { el.innerHTML = `<div class="card"><div class="empty">ليست لديك صلاحية على هذه الشاشة. يرجى التواصل مع مدير النظام.</div></div>`; return; }
+  if (VIEW_PERM[S.view] ? !viewOk(S.view) : v.perm && !can(v.perm) && !(v.perm2 && can(v.perm2))) { el.innerHTML = `<div class="card"><div class="empty">ليست لديك صلاحية على هذه الشاشة. يرجى التواصل مع مدير النظام.</div></div>`; return; }
   el.innerHTML = v.render(S.params);
   v.after?.(el);
   try { presTrack(); presBar(); } catch {}
@@ -990,6 +1049,7 @@ function onBind(ev) {
 document.addEventListener("keydown", e => { const el = e.target; if (e.key === "Enter" && el.tagName === "INPUT" && el.dataset?.re !== undefined && !el.classList.contains("pk-in")) { e.preventDefault(); el.dispatchEvent(new Event("change", { bubbles: true })); } });
 document.addEventListener("input", onBind);
 document.addEventListener("change", onBind);
+document.addEventListener("change", e => { const el = e.target.closest?.("[data-act-change]"); if (el && ACT[el.dataset.actChange]) ACT[el.dataset.actChange](el); });
 ACT.acLens = btn => { const el = btn.parentElement.querySelector(".accin"); if (!el || el.disabled) return; if (AC.el === el && !acBox().hidden) return acHide(); el.focus(); acShow(el, true, true); };
 ACT.presReload = () => { PRES.saved = null; const v = S.view, p = { ...(S.params || {}), _back: true }; go(v, p); };
 ACT.go = el => go(el.dataset.v, el.dataset.id ? { id: el.dataset.id } : {});
@@ -1008,9 +1068,10 @@ function openModal(m) { S.md = m; renderModal(); }
 function closeModal() { S.md = null; $("#modal").innerHTML = ""; }
 function renderModal() {
   const m = S.md; if (!m) { $("#modal").innerHTML = ""; return; }
-  $("#modal").innerHTML = `<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><header><h3>${esc(m.title)}</h3><button class="x" data-act="mClose" aria-label="إغلاق">×</button></header>
+  $("#modal").innerHTML = `<div class="modal-bg"><div class="modal${m.wide ? " wide" : ""}" role="dialog" aria-modal="true"><header><h3>${esc(m.title)}</h3><button class="x" data-act="mClose" aria-label="إغلاق">×</button></header>
   <div class="body">${m.err ? `<div class="err">${esc(m.err)}</div>` : ""}${m.body()}</div>
   <footer>${m.noSave ? "" : `<button class="btn pri" data-act="mSave">${esc(m.saveLabel || "حفظ")}</button>`}<button class="btn" data-act="mClose">${m.noSave ? "إغلاق" : "إلغاء"}</button>${m.extra ? (typeof m.extra === "function" ? m.extra() : m.extra) : ""}</footer></div></div>`;
+  $("#modal").querySelectorAll("input[data-part]").forEach(x => (x.indeterminate = true));
 }
 ACT.mClose = () => closeModal();
 ACT.mSave = async el => {
@@ -1211,17 +1272,17 @@ V.home = {
       <div class="dtbl"><div class="dth c3"><span>البند</span><span>القيمة</span><span>% من الإيرادات</span></div>${(() => { const m = fsMoves(ys, t, true); return FS.filter(k => k[1] === "PL").map(k => { const v = -(m[k[0]] || 0); return r2(v) ? `<div class="dtr c3"><span>${esc(k[3])}</span><span class="n">${fmtS(v)}</span><span class="n muted">${ytd.r ? fmt0(Math.abs(v) / ytd.r * 100) + "%" : "—"}</span></div>` : ""; }).join(""); })()}<div class="dtr c3 tot"><span>صافي ربح السنة</span><span class="n ${ytd.n < 0 ? "neg" : ""}">${fmtS(ytd.n)}</span><span class="n">${ytd.r ? fmt0(ytd.n / ytd.r * 100) + "%" : "—"}</span></div></div>`, dLink("pl", "قائمة الدخل"));
     const chartCard = dPanel(`الإيرادات والمصروفات الشهرية – ${t.slice(0, 4)}`, `<span class="key"><i class="k1"></i>الإيرادات</span><span class="key"><i class="k2"></i>المصروفات</span><span class="key">الرقم أسفل الشهر = صافي الربح</span>`,
       months.length ? `<div class="mchart">${months.map(x => `<div class="mc" title="الإيرادات ${fmtS(x.r)} · المصروفات ${fmtS(x.x)} · الصافي ${fmtS(x.n)}"><div class="mc-b"><i class="k1" style="height:${(Math.max(0, x.r) / mm * 100).toFixed(1)}%"></i><i class="k2" style="height:${(Math.max(0, x.x) / mm * 100).toFixed(1)}%"></i></div><div class="mc-m">${MONTHS_AR[x.m - 1] || x.m}</div><div class="mc-n ${x.n < 0 ? "neg" : ""}">${fmtK(x.n)}</div></div>`).join("")}</div>` : `<div class="dempty">لا توجد بيانات</div>`);
-    const L = leaseHome(); const tx = can("reports") && S.col.taxCodes.length ? taxCard() : "";
+    const L = leaseHome(); const tx = can("reports.tax") && S.col.taxCodes.length ? taxCard() : "";
     return `<div class="dhead"><img src="${MARK}" alt=""><div><h1>${esc(s.company || "الرواف للاستشارات")}</h1><span>${new Date().toLocaleDateString("ar-EG", { weekday: "long", year: "numeric", month: "long", day: "numeric" })} · ${esc(S.profile?.name || "")}</span></div><div class="sp"></div><div class="dhead-m">${SANAD_SVG(34)}</div></div>
     ${setup ? `<div class="card"><h2>لا توجد بيانات في النظام بعد</h2><p class="muted">اضغط الزر لتجهيز شجرة الحسابات المبدئية (أربعة مستويات، وكود المستوى الرابع أربعة أرقام)، والعملات، وأنواع اليوميات، وحسابات البنوك الفرعية، وفئات الأصول مرتبطة بحساباتها. ويمكنك تعديل أي منها لاحقاً.</p>
       ${can("master") ? `<button class="btn acc" data-act="seed">تجهيز البيانات المبدئية</button>` : `<div class="info">يجب أن يجهز مدير النظام البيانات المبدئية أولاً.</div>`}</div>` : ""}
     ${backupNag()}
-    ${dSec("النقدية والبنوك", "", [cashCard, banksCard])}
-    ${dSec("الإيجارات", "", L)}
-    ${dSec("العملاء والموردون", "", [partyCard("customer"), partyCard("supplier")])}
-    ${dSec("الأصول الثابتة", "", [assetCard, catCard])}
-    ${dSec("الضرائب", "الشهر الحالي", [tx], "one")}
-    ${dSec("الإيرادات والمصروفات", `صافي ربح السنة حتى اليوم: <b class="ltr ${ytd.n < 0 ? "neg" : ""}">${fmtS(ytd.n)}</b>`, [plCard, chartCard])}`;
+    ${dSec("النقدية والبنوك", "", [homeOk("cash") && cashCard, homeOk("banks") && banksCard])}
+    ${homeOk("leases") ? dSec("الإيجارات", "", L) : ""}
+    ${homeOk("parties") ? dSec("العملاء والموردون", "", [partyCard("customer"), partyCard("supplier")]) : ""}
+    ${homeOk("assets") ? dSec("الأصول الثابتة", "", [assetCard, catCard]) : ""}
+    ${homeOk("tax") ? dSec("الضرائب", "الشهر الحالي", [tx], "one") : ""}
+    ${!homeOk("pl") ? "" : dSec("الإيرادات والمصروفات", `صافي ربح السنة حتى اليوم: <b class="ltr ${ytd.n < 0 ? "neg" : ""}">${fmtS(ytd.n)}</b>`, [plCard, chartCard])}${["cash", "banks", "leases", "parties", "assets", "tax", "pl"].some(homeOk) ? "" : `<div class="card"><div class="empty">لم تُحدَّد لك كروت في الشاشة الرئيسية. استخدم القائمة للانتقال إلى الشاشات المتاحة لك.</div></div>`}`;
   }
 };
 
@@ -1308,7 +1369,7 @@ function accRowHtml(a, depth, k, open, tree) {
   const b = sumLines(leavesOf(a.id)).close;
   return `<tr class="${a.level === 1 ? "g1" : a.level === 2 ? "g2" : ""}"><td><span class="indent" style="width:${depth * 18}px"></span>${tree && k.length ? `<button class="tog" data-act="treeTgl" data-id="${a.id}" aria-label="فتح">${open ? "▾" : "◂"}</button>` : `<span class="indent" style="width:20px"></span>`}<span class="code">${esc(a.code)}</span></td>
       <td>${esc(a.name)}${a.fields?.empNo ? ` <span class="pill">رقم وظيفي ${esc(a.fields.empNo)}</span>` : ""}${a.kind === "employee" && ccOf(a.fields?.dept) ? ` <span class="pill acc">${esc(ccOf(a.fields.dept).name)}</span>` : ""}</td><td>${a.level}</td><td>${a.nature === "debit" ? "مدين" : "دائن"}</td><td>${a.level === 4 ? esc(KINDS[a.kind] || "") + (a.asset?.closed ? ' <span class="pill bad">مقفل</span>' : "") : '<span class="pill">تجميعي</span>'}</td><td class="muted">${esc(FSL[a.fsLine]?.[3] || "—")}</td><td class="n">${fmtS(b)}</td>
-      <td><div class="acts">${can("master") ? `${a.level < 4 ? `<button class="btn sm" data-act="accNew" data-p="${a.id}">+ فرعي</button><button class="btn sm" data-act="accBulk" data-p="${a.id}" title="إنشاء حتى 10 حسابات فرعية دفعة واحدة">+ عدة حسابات</button>` : ""}<button class="btn sm" data-act="accEdit" data-id="${a.id}">تعديل</button><button class="btn sm ghost" data-act="accCopy" data-id="${a.id}" title="إنشاء حساب مشابه بالرقم التالي">نسخ</button>` : ""}</div></td></tr>`;
+      <td><div class="acts">${can("master.accounts") ? `${a.level < 4 ? `<button class="btn sm" data-act="accNew" data-p="${a.id}">+ فرعي</button><button class="btn sm" data-act="accBulk" data-p="${a.id}" title="إنشاء حتى 10 حسابات فرعية دفعة واحدة">+ عدة حسابات</button>` : ""}<button class="btn sm" data-act="accEdit" data-id="${a.id}">تعديل</button><button class="btn sm ghost" data-act="accCopy" data-id="${a.id}" title="إنشاء حساب مشابه بالرقم التالي">نسخ</button>` : ""}</div></td></tr>`;
 }
 function accRowsHtml() {
   const f = (S.f.accounts ||= { q: "", cls: "", type: "", kind: "", level: "" }); const q = (f.q || "").trim().toLowerCase();
@@ -1335,7 +1396,7 @@ V.accounts = {
       <label class="fld"><span>التصنيف الرئيسي</span><select data-scope="f" data-bind="cls" data-re>${opt(S.idx.accs.filter(a => a.level === 1).map(a => [a.cls, a.code + " — " + a.name]), f.cls, "الكل")}</select></label>
       <label class="fld"><span>الحسابات</span><select data-scope="f" data-bind="type" data-re>${opt([["group", "التجميعية (مستوى 1-3)"], ["leaf", "العادية (المستوى الرابع)"]], f.type, "الكل")}</select></label>
       <label class="fld"><span>نوع الحساب</span><select data-scope="f" data-bind="kind" data-re>${opt(Object.entries(KINDS), f.kind, "الكل")}</select></label>
-      <div class="sp"></div>${can("master") ? `<button class="btn pri" data-act="accNew" data-p="">+ حساب رئيسي</button>` : ""}<button class="btn" data-act="treeAll" data-o="1">فتح الكل</button><button class="btn" data-act="treeAll" data-o="0">طي الكل</button><button class="btn" data-act="coaXls">${ico("xls")}تصدير Excel</button></div>
+      <div class="sp"></div>${can("master.accounts") ? `<button class="btn pri" data-act="accNew" data-p="">+ حساب رئيسي</button>` : ""}<button class="btn" data-act="treeAll" data-o="1">فتح الكل</button><button class="btn" data-act="treeAll" data-o="0">طي الكل</button><button class="btn" data-act="coaXls">${ico("xls")}تصدير Excel</button></div>
       ${S.idx.accs.length ? `<div class="tbl-wrap"><table><thead><tr><th>الكود</th><th>اسم الحساب</th><th>المستوى</th><th>الطبيعة</th><th>النوع</th><th>يظهر في القوائم المالية</th><th class="n">الرصيد</th><th></th></tr></thead><tbody id="accBody">${accRowsHtml()}</tbody></table></div>` : `<div class="empty">لا توجد حسابات. جهّز البيانات المبدئية من الرئيسية.</div>`}</div>
       <div class="info">المستويات من الأول إلى الثالث تجميعية، وتُسجَّل القيود على المستوى الرابع فقط (وكوده أربعة أرقام). ويُحدَّد نوع الحساب في المستوى الرابع.</div>`;
   }
@@ -1441,7 +1502,7 @@ function openAccModal(id, parentId, copyId) {
   openModal({
     title: ex ? "تعديل حساب: " + ex.name : src ? `نسخة من الحساب: ${src.code} — ${src.name}` : "حساب جديد" + (p ? " تحت: " + p.name : ""), id, d,
     body() { return accForm(this); },
-    extra: ex && can("master") ? `<button class="btn" data-act="accCopy" data-id="${id}">نسخ الحساب</button><button class="btn dng" data-act="accDel" data-id="${id}" style="margin-right:auto">حذف الحساب</button>` : "",
+    extra: ex && can("master.accounts") ? `<button class="btn" data-act="accCopy" data-id="${id}">نسخ الحساب</button><button class="btn dng" data-act="accDel" data-id="${id}" style="margin-right:auto">حذف الحساب</button>` : "",
     async save() {
       const d = this.d; const lvl = p ? p.level + 1 : 1; d.name = (d.name || "").trim(); d.code = (d.code || "").trim();
       if (!d.name) fail("أدخل اسم الحساب");
@@ -1909,34 +1970,71 @@ function openJt(id) {
 }
 
 /* ================= USERS ================= */
+/* a readable summary of a user's permissions: one chip per group, "كامل" or "x من y" */
+function permSummary(perms) {
+  return PERM_TREE.map(g => { const leaves = permLeaves([g]); const n = leaves.filter(k => permHit(perms, k) && perms.some(q => k === q || k.startsWith(q + "."))).length; return n ? `<span class="chip pchip ${n === leaves.length ? "full" : ""}">${esc(g.l)}${leaves.length > 1 ? ` <small>${n === leaves.length ? "كامل" : n + " من " + leaves.length}</small>` : ""}</span>` : ""; }).join("");
+}
 V.users = {
   perm: "users",
   render() {
     const l = S.users;
-    return `<div class="card"><div class="bar"><div class="muted" style="max-width:720px">يدخل كل مستخدم بالبريد الإلكتروني وكلمة المرور. وعند إضافته تُحدَّد له كلمة مرور مؤقتة يُطلب منه تغييرها عند أول دخول. وتُحدَّد الصلاحيات لكل مستخدم على حدة.</div><div class="sp"></div><button class="btn pri" data-act="usrNew">+ مستخدم جديد</button><button class="btn" data-act="usrReload">تحديث</button></div>
+    return `<div class="card"><div class="bar"><div class="muted" style="max-width:720px">يدخل كل مستخدم بالبريد الإلكتروني وكلمة المرور. وعند إضافته تُحدَّد له كلمة مرور مؤقتة يُطلب منه تغييرها عند أول دخول. وتُحدَّد الصلاحيات لكل شاشة وإجراء، ويمكن تطبيق نموذج جاهز أو نسخ صلاحيات مستخدم آخر.</div><div class="sp"></div><button class="btn pri" data-act="usrNew">+ مستخدم جديد</button><button class="btn" data-act="tplList">نماذج الصلاحيات</button><button class="btn" data-act="usrReload">تحديث</button></div>
       <div class="tbl-wrap"><table><thead><tr><th>الاسم</th><th>البريد الإلكتروني</th><th>الصلاحيات</th><th>الحالة</th><th></th></tr></thead><tbody>
-      ${l.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === S.profile.id ? ' <span class="pill">أنت</span>' : ""}</td><td class="code">${esc(u.email)}</td><td>${u.is_admin ? '<span class="pill acc">مدير النظام – جميع الصلاحيات</span>' : `<div class="chips">${(u.perms || []).map(p => `<span class="chip" style="padding-left:10px">${esc(PERMS[p] || p)}</span>`).join("") || '<span class="muted">بدون صلاحيات</span>'}</div>`}</td>
+      ${l.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === S.profile.id ? ' <span class="pill">أنت</span>' : ""}</td><td class="code">${esc(u.email)}</td><td>${u.is_admin ? '<span class="pill acc">مدير النظام – جميع الصلاحيات</span>' : `<div class="chips">${permSummary(u.perms || []) || '<span class="muted">بدون صلاحيات</span>'}</div>`}</td>
         <td>${u.active ? '<span class="pill ok">نشط</span>' : '<span class="pill bad">موقوف</span>'}${u.must_change_pw ? ' <span class="pill warn">لم يغيّر كلمة المرور بعد</span>' : ""}</td>
-        <td><div class="acts"><button class="btn sm" data-act="usrEdit" data-id="${u.id}">تعديل</button><button class="btn sm" data-act="usrReset" data-id="${u.id}">كلمة مرور جديدة</button></div></td></tr>`).join("")}</tbody></table></div></div>`;
+        <td><div class="acts"><button class="btn sm" data-act="usrEdit" data-id="${u.id}">تعديل</button><button class="btn sm" data-act="usrCopy" data-id="${u.id}" title="مستخدم جديد بنفس الصلاحيات">نسخ</button><button class="btn sm" data-act="usrReset" data-id="${u.id}">كلمة مرور جديدة</button></div></td></tr>`).join("")}</tbody></table></div></div>`;
   }
 };
 const genPw = () => "Sanad@" + Math.floor(1000 + Math.random() * 9000);
-function permChecks(d, dis) { return `<div class="perm-grid">${Object.entries(PERMS).map(([k, l]) => `<label class="check"><input type="checkbox" data-scope="md" data-bind="d.p_${k}" ${chk(d["p_" + k])} ${dis ? "disabled" : ""}> ${esc(l)}</label>`).join("")}</div>`; }
-const permsFrom = d => Object.keys(PERMS).filter(k => d["p_" + k]);
-ACT.usrReload = async () => { await loadUsers(); render(); };
-ACT.usrNew = () => openModal({ title: "مستخدم جديد", d: { name: "", email: "", password: genPw(), is_admin: false, p_reports: true },
-  body() { const d = this.d; return `<div class="grid"><label class="fld"><span>الاسم <i>*</i></span><input data-scope="md" data-bind="d.name" value="${esc(d.name)}"></label><label class="fld"><span>البريد الإلكتروني <i>*</i></span><input type="email" class="ltr" data-scope="md" data-bind="d.email" value="${esc(d.email)}"></label>
-    <label class="fld"><span>كلمة المرور المؤقتة <i>*</i></span><input class="ltr" data-scope="md" data-bind="d.password" value="${esc(d.password)}"></label></div>
-    <h3>الصلاحيات</h3>${S.profile.is_admin ? `<label class="check"><input type="checkbox" data-scope="md" data-bind="d.is_admin" data-re ${chk(d.is_admin)}> مدير النظام (جميع الصلاحيات)</label>` : ""}${permChecks(d, d.is_admin)}
-    <div class="info">أرسل إلى المستخدم البريد الإلكتروني وكلمة المرور المؤقتة ورابط النظام، وسيُطلب منه تغييرها عند أول دخول.</div>`; },
-  async save() { const d = this.d; await adminCall({ action: "create", name: d.name, email: d.email, password: d.password, is_admin: !!d.is_admin, perms: permsFrom(d) }); await loadUsers(); render(); }, okMsg: "تم إنشاء المستخدم" });
+/* ---- permission tree editor: d.perm = { leafKey: true } ---- */
+const toLeaves = perms => { const o = {}; for (const k of permLeaves()) if (perms.some(q => k === q || k.startsWith(q + "."))) o[k] = true; if (perms.includes("home.none")) delete o["home.none"]; return o; };
+/* store compactly: a fully-ticked group is saved as its group key */
+function fromLeaves(sel) {
+  const out = []; const walk = n => { for (const x of n) { const k = Array.isArray(x) ? x[0] : x.k; const lv = permLeaves([x]); if (lv.every(z => sel[z])) out.push(k); else if (!Array.isArray(x) && x.c) walk(x.c); } }; walk(PERM_TREE);
+  if (!out.some(p => p === "home" || p.startsWith("home."))) out.push("home.none"); return out;
+}
+const allTpl = () => [...PERM_TPL, ...S.col.permTpl.map(t => ({ ...t, own: true }))];
+function permEditor(d, dis) {
+  const sel = d.perm; const st = n => { const lv = permLeaves([n]); const c = lv.filter(k => sel[k]).length; return c === 0 ? "" : c === lv.length ? "all" : "part"; };
+  const box = (k, l, n, lvl) => { const s = st(n); return `<label class="pt-row l${lvl}"><input type="checkbox" data-act="permTgl" data-k="${esc(k)}" ${s === "all" ? "checked" : ""} ${s === "part" ? "data-part" : ""} ${dis ? "disabled" : ""}><span>${esc(l)}</span>${s === "part" ? `<small>${permLeaves([n]).filter(z => sel[z]).length} من ${permLeaves([n]).length}</small>` : ""}</label>`; };
+  const node = (x, lvl) => Array.isArray(x) ? box(x[0], x[1], x, lvl) : `<div class="pt-grp l${lvl} ${x.c ? "" : "leaf"}">${box(x.k, x.l, x, lvl)}${x.c ? `<div class="pt-kids">${x.c.map(c => node(c, lvl + 1)).join("")}</div>` : ""}</div>`;
+  const users = S.users.filter(u => !u.is_admin && u.id !== d._uid);
+  return `<div class="pt-tools">${dis ? "" : `<label class="fld"><span>تطبيق نموذج صلاحيات</span><select data-act-change="permTpl"><option value="">— اختر نموذجاً —</option>${allTpl().map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.own ? "" : " (جاهز)"}</option>`).join("")}</select></label>
+    <label class="fld"><span>نسخ صلاحيات مستخدم</span><select data-act-change="permFrom"><option value="">— اختر مستخدماً —</option>${users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select></label>
+    <div class="pt-btns"><button type="button" class="btn sm" data-act="permAll" data-v="1">تحديد الكل</button><button type="button" class="btn sm" data-act="permAll" data-v="0">إلغاء الكل</button><button type="button" class="btn sm" data-act="tplSaveFrom">حفظ كنموذج</button></div>`}</div>
+    <div class="pt">${PERM_TREE.map(g => node(g, 0)).join("")}</div>`;
+}
+const permD = () => S.md?.d;
+ACT.permTgl = el => { const d = permD(); if (!d) return; const k = el.dataset.k; const n = (function f(list) { for (const x of list) { const kk = Array.isArray(x) ? x[0] : x.k; if (kk === k) return x; if (!Array.isArray(x) && x.c) { const r = f(x.c); if (r) return r; } } })(PERM_TREE);
+  const lv = permLeaves([n]); const on = !lv.every(z => d.perm[z]); for (const z of lv) { if (on) d.perm[z] = true; else delete d.perm[z]; }
+  /* ticking an action inside a voucher (post / draft / delete) also opens its screen; posting implies saving drafts */
+  if (on && /^vouchers\.\w+\.post$/.test(k)) d.perm[k.replace(/post$/, "draft")] = true;
+  renderModal(); };
+ACT.permAll = el => { const d = permD(); d.perm = el.dataset.v === "1" ? Object.fromEntries(permLeaves().map(k => [k, true])) : {}; renderModal(); };
+ACT.permTpl = el => { const t = allTpl().find(x => x.id === el.value); if (!t) return; permD().perm = toLeaves(t.perms); renderModal(); toast(`طُبِّق نموذج "${t.name}" – يمكنك التعديل عليه قبل الحفظ`); };
+ACT.permFrom = el => { const u = S.users.find(x => x.id === el.value); if (!u) return; permD().perm = toLeaves(u.perms || []); renderModal(); toast(`نُسخت صلاحيات ${u.name}`); };
+ACT.tplSaveFrom = () => { const d = permD(); const perms = fromLeaves(d.perm); const prev = S.md;
+  const name = prompt("اسم النموذج (مثل: محاسب خزينة)"); if (!name || !name.trim()) return;
+  const ex = S.col.permTpl.find(t => t.name === name.trim());
+  put("permTpl", ex?.id || null, { name: name.trim(), perms, ...stamp() }).then(() => { toast(ex ? "تم تحديث النموذج" : "تم حفظ النموذج"); if (S.md === prev) renderModal(); }).catch(e => toast(e.message, true)); };
+const modalUserBody = (d, head) => `${head}<h3>الصلاحيات</h3>${S.profile.is_admin ? `<label class="check"><input type="checkbox" data-scope="md" data-bind="d.is_admin" data-re ${chk(d.is_admin)}> مدير النظام (جميع الصلاحيات)</label>` : ""}${d.is_admin ? `<div class="info">مدير النظام يملك جميع الصلاحيات.</div>` : permEditor(d, false)}`;
+const usrNewModal = (perms, from) => openModal({ title: from ? "مستخدم جديد بصلاحيات " + from : "مستخدم جديد", wide: true, d: { name: "", email: "", password: genPw(), is_admin: false, perm: toLeaves(perms) },
+  body() { const d = this.d; return modalUserBody(d, `<div class="grid"><label class="fld"><span>الاسم <i>*</i></span><input data-scope="md" data-bind="d.name" value="${esc(d.name)}"></label><label class="fld"><span>البريد الإلكتروني <i>*</i></span><input type="email" class="ltr" data-scope="md" data-bind="d.email" value="${esc(d.email)}"></label>
+    <label class="fld"><span>كلمة المرور المؤقتة <i>*</i></span><input class="ltr" data-scope="md" data-bind="d.password" value="${esc(d.password)}"></label></div>`) + `<div class="info">أرسل إلى المستخدم البريد الإلكتروني وكلمة المرور المؤقتة ورابط النظام، وسيُطلب منه تغييرها عند أول دخول.</div>`; },
+  async save() { const d = this.d; await adminCall({ action: "create", name: d.name, email: d.email, password: d.password, is_admin: !!d.is_admin, perms: fromLeaves(d.perm) }); await loadUsers(); render(); }, okMsg: "تم إنشاء المستخدم" });
+ACT.usrNew = () => usrNewModal(["reports", "home"]);
+ACT.usrCopy = el => { const u = S.users.find(x => x.id === el.dataset.id); if (u) usrNewModal(u.is_admin ? permLeaves() : u.perms || [], u.name); };
 ACT.usrEdit = el => {
-  const u = S.users.find(x => x.id === el.dataset.id); const d = { name: u.name, is_admin: u.is_admin, active: u.active }; for (const p of u.perms || []) d["p_" + p] = true;
-  openModal({ title: "تعديل مستخدم – " + u.email, d,
-    body() { const d = this.d; return `<div class="grid"><label class="fld"><span>الاسم <i>*</i></span><input data-scope="md" data-bind="d.name" value="${esc(d.name)}"></label><label class="check"><input type="checkbox" data-scope="md" data-bind="d.active" ${chk(d.active)} ${u.id === S.profile.id ? "disabled" : ""}> الحساب نشط</label></div>
-      <h3>الصلاحيات</h3>${S.profile.is_admin ? `<label class="check"><input type="checkbox" data-scope="md" data-bind="d.is_admin" data-re ${chk(d.is_admin)}> مدير النظام (جميع الصلاحيات)</label>` : ""}${permChecks(d, d.is_admin)}`; },
-    async save() { const d = this.d; const body = { action: "update", id: u.id, name: d.name, perms: permsFrom(d) }; if (S.profile.is_admin) body.is_admin = !!d.is_admin; if (u.id !== S.profile.id) body.active = !!d.active; await adminCall(body); await loadUsers(); render(); } });
+  const u = S.users.find(x => x.id === el.dataset.id); const d = { _uid: u.id, name: u.name, is_admin: u.is_admin, active: u.active, perm: toLeaves(u.perms || []) };
+  openModal({ title: "تعديل مستخدم – " + u.email, wide: true, d,
+    body() { const d = this.d; return modalUserBody(d, `<div class="grid"><label class="fld"><span>الاسم <i>*</i></span><input data-scope="md" data-bind="d.name" value="${esc(d.name)}"></label><label class="check"><input type="checkbox" data-scope="md" data-bind="d.active" ${chk(d.active)} ${u.id === S.profile.id ? "disabled" : ""}> الحساب نشط</label></div>`); },
+    async save() { const d = this.d; const body = { action: "update", id: u.id, name: d.name, perms: fromLeaves(d.perm) }; if (S.profile.is_admin) body.is_admin = !!d.is_admin; if (u.id !== S.profile.id) body.active = !!d.active; await adminCall(body); await loadUsers(); render(); } });
 };
+/* ---- saved permission templates ---- */
+ACT.tplList = () => openModal({ title: "نماذج الصلاحيات", noSave: true, _live: true, wide: true,
+  body: () => `<div class="muted" style="margin-bottom:10px">النماذج الجاهزة ثابتة. ولإنشاء نموذج خاص: افتح أي مستخدم أو مستخدماً جديداً، وحدّد الصلاحيات، ثم اضغط "حفظ كنموذج".</div>
+    <table><thead><tr><th>النموذج</th><th>الصلاحيات</th><th></th></tr></thead><tbody>${allTpl().map(t => `<tr><td><b>${esc(t.name)}</b>${t.own ? "" : ' <span class="pill">جاهز</span>'}</td><td><div class="chips">${permSummary(t.perms)}</div></td><td>${t.own ? `<button class="btn sm dng" data-act="tplDel" data-id="${t.id}">حذف</button>` : ""}</td></tr>`).join("")}</tbody></table>` });
+ACT.tplDel = el => { const t = S.col.permTpl.find(x => x.id === el.dataset.id); if (t && confirm(`حذف النموذج "${t.name}"؟ لا يؤثر ذلك على المستخدمين الحاليين.`)) del("permTpl", t.id).then(() => { toast("تم حذف النموذج"); renderModal(); }).catch(e => toast(e.message, true)); };
 ACT.usrReset = el => {
   const u = S.users.find(x => x.id === el.dataset.id);
   openModal({ title: "كلمة مرور جديدة – " + u.name, d: { password: genPw() }, saveLabel: "حفظ كلمة المرور",
@@ -2084,9 +2182,9 @@ HOOK.dateCh = (el, d) => {
 function formFooter(d) {
   const locked = d._locked;
   return `${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}${locked ? `<div class="info">${esc(locked)}</div>` : ""}
-  <div class="bar" style="margin-top:12px">${!locked && can("vouchers") ? `<button class="btn pri" data-act="entrySave" data-st="posted">حفظ وترحيل</button><button class="btn" data-act="entrySave" data-st="draft">حفظ كمسودة</button>` : ""}
+  <div class="bar" style="margin-top:12px">${!locked ? `${canK(d.kind, "post") ? `<button class="btn pri" data-act="entrySave" data-st="posted">حفظ وترحيل</button>` : ""}${canK(d.kind, "draft") && (!d._id || d.status !== "posted" || canK(d.kind, "post")) ? `<button class="btn" data-act="entrySave" data-st="draft">حفظ كمسودة</button>` : ""}${!canK(d.kind, "post") && !canK(d.kind, "draft") ? `<span class="muted">عرض فقط – ليست لديك صلاحية الحفظ لهذا النوع</span>` : ""}` : ""}
   ${d._id ? "" : attBtn("entries", (d._pid ||= newId()), "مستند جديد لم يُحفظ بعد")}${d._id ? `${attBtn("entries", d._id, d._no)}${histBtn(d._id)}<button class="btn" data-act="printEntry" data-id="${d._id}">${ico("print")}طباعة</button><button class="btn" data-act="xlsEntry" data-id="${d._id}">${ico("xls")}إكسيل</button><button class="btn" data-act="newOf" data-v="${d.kind.toLowerCase()}">+ جديد</button>${whtBtn(S.col.entries.find(x => x.id === d._id))}${revBtn(S.col.entries.find(x => x.id === d._id))}` : ""}
-  <button class="btn" data-act="go" data-v="journal">دفتر القيود</button>${d._id && !locked && can("vouchers") ? `<button class="btn dng" data-act="entryDel" data-id="${d._id}" style="margin-right:auto">حذف</button>` : ""}</div>`;
+  <button class="btn" data-act="go" data-v="journal">دفتر القيود</button>${d._id && !locked && (d.kind === "AST" ? canK("AST") : canK(d.kind, "del")) ? `<button class="btn dng" data-act="entryDel" data-id="${d._id}" style="margin-right:auto">حذف</button>` : ""}</div>`;
 }
 ACT.newOf = el => { closeModal(); go(el.dataset.v); };
 function savedDialog(d, r) {
@@ -2366,7 +2464,7 @@ V.poList = {
       ${rangeBar(f)}<label class="fld"><span>رقم الأمر</span><input class="ltr" data-scope="f" data-bind="no" data-re value="${esc(f.no)}" placeholder="PO-2026-11-0001"></label>
       ${picker("poSup", "sup", f.sup, "supplier", "المورد: ابحث بالاسم أو الكود أو الرقم الضريبي…")}
       <label class="fld"><span>الحالة</span><select data-scope="f" data-bind="st" data-re>${opt(Object.entries(PO_ST), f.st, "الكل")}</select></label>
-      <div class="sp"></div>${clearBtn()}${repTools()}${can("vouchers") ? `<button class="btn pri" data-act="go" data-v="po">+ أمر شراء</button>` : ""}</div>
+      <div class="sp"></div>${clearBtn()}${repTools()}${can("vouchers.po") ? `<button class="btn pri" data-act="go" data-v="po">+ أمر شراء</button>` : ""}</div>
       <div data-rep-sub class="muted" style="margin-bottom:8px">أوامر الشراء من ${esc(f.from || "البداية")} إلى ${esc(f.to || "اليوم")}${f.sup ? " · المورد: " + esc(acc(f.sup)?.name || "") : ""} · العدد ${list.length} · الإجمالي ${fmt(T)} ${esc(BASE())}</div>
       ${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>المورد</th><th>المرجع</th><th>تاريخ التوريد</th><th class="n">عدد البنود</th><th class="n">الإجمالي قبل الضريبة</th><th class="n">الضريبة</th><th class="n">الإجمالي</th><th>العملة</th><th>الحالة</th><th></th></tr></thead><tbody>
       ${list.map(p => { const na = attOf("pos", p.id).length; return `<tr><td class="code" style="white-space:nowrap">${esc(p.no)}</td><td class="n">${esc(p.date)}</td><td>${esc(acc(p.supplier)?.name || "")}</td><td>${esc(p.ref || "")}</td><td class="n">${esc(p.delivery || "")}</td><td class="n">${(p.lines || []).length}</td><td class="n">${fmt(p.sub)}</td><td class="n">${fmt(p.vatAmt)}</td><td class="n"><b>${fmt(p.total)}</b></td><td>${esc(p.currency || BASE())}</td><td>${poPill(p.status)}${p.piNo ? ` <span class="code">${esc(p.piNo)}</span>` : ""}</td>
@@ -2381,7 +2479,7 @@ V.po = {
     S.draft = ex ? { ...clone(ex), _id: ex.id } : { no: "", date: todayStr(), supplier: "", delivery: "", ref: "", terms: "", notes: "", currency: BASE(), vat: String(settings().vat ?? 14), status: "draft", lines: [newPoLine()] };
     if (!S.draft.lines?.length) S.draft.lines = [newPoLine()]; },
   render() {
-    const d = S.draft; const t = poTotals(d); const sp = acc(d.supplier); const f = sp?.fields || {}; const ro = ["invoiced", "cancelled"].includes(d.status) || !can("vouchers"); const dis = ro ? "disabled" : "";
+    const d = S.draft; const t = poTotals(d); const sp = acc(d.supplier); const f = sp?.fields || {}; const ro = ["invoiced", "cancelled"].includes(d.status) || !can("vouchers.po"); const dis = ro ? "disabled" : "";
     return `<div class="card"><div class="bar">${d.no ? `<span class="pill acc" style="font-size:.95em">${esc(d.no)}</span>` : '<span class="muted">يُولَّد الرقم تلقائياً عند الحفظ (PO-السنة-الشهر-المسلسل)</span>'}${poPill(d.status)}${d.piNo ? `<span class="pill ok">فاتورة ${esc(d.piNo)}</span>` : ""}<div class="sp"></div><button class="btn" data-act="go" data-v="poList">العودة إلى أوامر الشراء</button></div>
       <div class="grid">
       <label class="fld"><span>تاريخ الأمر <i>*</i></span><input type="date" data-bind="date" value="${esc(d.date)}" ${dis}></label>
@@ -2402,10 +2500,10 @@ V.po = {
       <div class="bar" style="margin-top:12px">
         ${!ro ? `<button class="btn pri" data-act="poSave" data-st="approved">حفظ واعتماد</button><button class="btn" data-act="poSave" data-st="draft">حفظ كمسودة</button>` : ""}
         ${d._id ? "" : attBtn("pos", (d._pid ||= newId()), "أمر شراء جديد لم يُحفظ بعد").replace("المرفقات", "الأرشيف")}${d._id ? `${attBtn("pos", d._id, "أمر الشراء " + d.no).replace("المرفقات", "الأرشيف")}<button class="btn" data-act="poPrint" data-id="${d._id}">${ico("print")}طباعة / PDF</button>` : ""}
-        ${d._id && d.status === "approved" && can("vouchers") ? `<button class="btn acc" data-act="poToPi">تحويل إلى فاتورة مشتريات</button>` : ""}
-        ${d._id && !["invoiced", "cancelled"].includes(d.status) && can("vouchers") ? `<button class="btn dng" data-act="poCancel">إلغاء الأمر</button>` : ""}
-        ${d._id && d.status === "cancelled" && can("vouchers") ? `<button class="btn" data-act="poReopen">إعادة فتح</button>` : ""}
-        ${d._id && ["draft", "cancelled"].includes(d.status) && can("vouchers") ? `<button class="btn dng" data-act="poDel" style="margin-right:auto">حذف</button>` : ""}</div></div>`;
+        ${d._id && d.status === "approved" && can("vouchers.po") ? `<button class="btn acc" data-act="poToPi">تحويل إلى فاتورة مشتريات</button>` : ""}
+        ${d._id && !["invoiced", "cancelled"].includes(d.status) && can("vouchers.po") ? `<button class="btn dng" data-act="poCancel">إلغاء الأمر</button>` : ""}
+        ${d._id && d.status === "cancelled" && can("vouchers.po") ? `<button class="btn" data-act="poReopen">إعادة فتح</button>` : ""}
+        ${d._id && ["draft", "cancelled"].includes(d.status) && can("vouchers.po") ? `<button class="btn dng" data-act="poDel" style="margin-right:auto">حذف</button>` : ""}</div></div>`;
   },
   onInput() { const d = S.draft; d.lines.forEach((l, i) => { const c = $(`[data-cell="pt${i}"]`); if (c) c.textContent = fmt(poLineTot(l)); }); const t = poTotals(d); for (const [k, v] of [["psub", t.sub], ["pvat", t.vat], ["ptot", t.total]]) { const c = $(`[data-cell="${k}"]`); if (c) c.textContent = fmt(v); } }
 };
@@ -2983,7 +3081,7 @@ V.assetReg = {
         <td>${esc(cat?.name || "")}${x.sub ? `<small class="muted d">${esc(x.sub)}</small>` : ""}</td><td>${x.owner ? esc(x.owner) : '<span class="muted">—</span>'}${x.ownerEmp ? `<small class="muted d ltr">${esc(x.ownerEmp)}</small>` : ""}</td>
         <td>${cc ? `${esc(cc.name)}<small class="muted d ltr">${esc(cc.code)}</small>` : "—"}</td><td>${sp ? esc(sp.name) : '<span class="muted">—</span>'}</td><td class="n">${esc(v.acq || "—")}</td><td class="n">${v.life}</td>
         <td class="n">${fmtS(v.opC)}</td><td class="n">${fmtS(v.add)}</td><td class="n">${fmtS(v.disp)}</td><td class="n b">${fmtS(v.clC)}</td><td class="n">${fmtS(v.opA)}</td><td class="n">${fmtS(v.dep)}</td><td class="n">${fmtS(v.red)}</td><td class="n b">${fmtS(v.clA)}</td><td class="n nbv"><b>${fmtS(v.nbv)}</b></td>
-        <td>${st(a, v)}</td><td><div class="ib-row">${ib("assetInfo", a.id, "doc", "بطاقة الأصل والبيانات")}${can("master") ? ib("accEdit", a.id, "pen", "تعديل") : ""}${can("assets") && !x.closed ? ib("ccChange", a.id, "swap", "تغيير مركز التكلفة") + ib("assetClose", a.id, "lock", "إقفال الأصل", "dng") : ""}</div></td></tr>`; });
+        <td>${st(a, v)}</td><td><div class="ib-row">${ib("assetInfo", a.id, "doc", "بطاقة الأصل والبيانات")}${can("master.accounts") ? ib("accEdit", a.id, "pen", "تعديل") : ""}${!x.closed && can("assets.cc") ? ib("ccChange", a.id, "swap", "تغيير مركز التكلفة") : ""}${!x.closed && can("assets.close") ? ib("assetClose", a.id, "lock", "إقفال الأصل", "dng") : ""}</div></td></tr>`; });
     const nAct = list.filter(a => !a.asset?.closed).length;
     return `<div class="card"><div class="fbar">
       <div class="bar"><label class="fld"><span>من</span><input type="date" data-scope="f" data-bind="from" data-re value="${esc(f.from)}"></label><label class="fld"><span>إلى</span><input type="date" data-scope="f" data-bind="to" data-re value="${esc(f.to)}"></label>
@@ -3036,7 +3134,7 @@ function assetCardHtml(a) {
 }
 ACT.assetInfo = el => { const a = acc(el.dataset.id); if (!a) return;
   openModal({ title: `بيانات الأصل – ${a.code} ${a.name}`, noSave: true, wide: true, body: () => assetCardHtml(acc(a.id)),
-    extra: `<button class="btn" data-act="assetCardPrint" data-id="${a.id}">${ico("print")}طباعة بطاقة الأصل</button>${can("master") ? `<button class="btn" data-act="accEdit" data-id="${a.id}">تعديل</button>` : ""}` }); };
+    extra: `<button class="btn" data-act="assetCardPrint" data-id="${a.id}">${ico("print")}طباعة بطاقة الأصل</button>${can("master.accounts") ? `<button class="btn" data-act="accEdit" data-id="${a.id}">تعديل</button>` : ""}` }); };
 ACT.assetCardPrint = el => { const a = acc(el.dataset.id); printDoc(docWrap("بطاقة أصل " + a.code, `${docHead("التاريخ", todayStr())}<div class="ttl"><h1>بطاقة أصل ثابت</h1></div>${assetCardHtml(a)}`).replace("</style>", ".ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ai-sec{border:1px solid #d3d8de;border-radius:3px;padding:6px 10px}.ai-sec.wide{grid-column:1/-1}.ai-sec h3{margin:0 0 4px;font-size:10px;font-weight:600}.ai-r{display:flex;justify-content:space-between;gap:10px;padding:2.5px 0;border-bottom:.6px solid #e3e6ea;font-size:9.5px}.ai-r span,.ai-x span{color:#6b7280}.ai-x{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.ai-x>div{background:#f5f6f8;border-radius:3px;padding:4px 7px;font-size:9.5px}.ai-x span{display:block;font-size:8px}</style>")); };
 ACT.ccChange = el => {
   const a = acc(el.dataset.id); const last = lastDepDate(a);
@@ -3060,8 +3158,8 @@ V.depRun = {
   perm: "assets", perm2: "reports",
   render() {
     const runs = S.col.depRuns.slice().sort((a, b) => (b.date || b.to || "").localeCompare(a.date || a.to || ""));
-    return `<div class="card"><div class="bar"><div class="muted" style="max-width:640px">تُنشأ كل حركة إهلاك من زر "إنشاء حركة إهلاك"، بتحديد التاريخ والفترة والأصول (جميعها، أو من أصل إلى أصل، أو فئة محددة) وكتابة البيان يدوياً. ويحسب النظام الإهلاك المستحق ويطرح منه ما سُجِّل سابقاً، فلا يتكرر الإهلاك.</div><div class="sp"></div>${can("assets") ? `<button class="btn pri" data-act="go" data-v="depNew">+ إنشاء حركة إهلاك</button>` : ""}${repTools()}</div>
-      ${runs.length ? `<div class="tbl-wrap"><table><thead><tr><th>القيد</th><th>التاريخ</th><th>الفترة</th><th>البيان</th><th>الأصول</th><th class="n">القيمة</th><th>بواسطة</th><th></th></tr></thead><tbody>${runs.map(r => { const e = S.col.entries.find(x => x.id === r.entryId); return `<tr><td>${e ? `<span class="code">${esc(e.no)}</span>` : "محذوف"}</td><td class="n">${esc(r.date || r.to)}</td><td class="n">${esc(r.from)} → ${esc(r.to)}</td><td>${esc(r.desc || "")}</td><td>${esc(r.scopeLabel || "جميع الأصول")} (${r.count})</td><td class="n">${fmt(r.total)}</td><td>${esc(r.createdByName || "")}</td><td><div class="acts"><button class="btn sm" data-act="depDetails" data-id="${r.id}">التفاصيل</button>${e ? `<button class="btn sm" data-act="viewEntry" data-id="${e.id}">القيد</button>` : ""}${can("assets") ? `<button class="btn sm dng" data-act="depDel" data-id="${r.id}">إلغاء</button>` : ""}</div></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">لا توجد حركات إهلاك بعد.</div>`}</div>`;
+    return `<div class="card"><div class="bar"><div class="muted" style="max-width:640px">تُنشأ كل حركة إهلاك من زر "إنشاء حركة إهلاك"، بتحديد التاريخ والفترة والأصول (جميعها، أو من أصل إلى أصل، أو فئة محددة) وكتابة البيان يدوياً. ويحسب النظام الإهلاك المستحق ويطرح منه ما سُجِّل سابقاً، فلا يتكرر الإهلاك.</div><div class="sp"></div>${can("assets.dep") ? `<button class="btn pri" data-act="go" data-v="depNew">+ إنشاء حركة إهلاك</button>` : ""}${repTools()}</div>
+      ${runs.length ? `<div class="tbl-wrap"><table><thead><tr><th>القيد</th><th>التاريخ</th><th>الفترة</th><th>البيان</th><th>الأصول</th><th class="n">القيمة</th><th>بواسطة</th><th></th></tr></thead><tbody>${runs.map(r => { const e = S.col.entries.find(x => x.id === r.entryId); return `<tr><td>${e ? `<span class="code">${esc(e.no)}</span>` : "محذوف"}</td><td class="n">${esc(r.date || r.to)}</td><td class="n">${esc(r.from)} → ${esc(r.to)}</td><td>${esc(r.desc || "")}</td><td>${esc(r.scopeLabel || "جميع الأصول")} (${r.count})</td><td class="n">${fmt(r.total)}</td><td>${esc(r.createdByName || "")}</td><td><div class="acts"><button class="btn sm" data-act="depDetails" data-id="${r.id}">التفاصيل</button>${e ? `<button class="btn sm" data-act="viewEntry" data-id="${e.id}">القيد</button>` : ""}${can("assets.dep") ? `<button class="btn sm dng" data-act="depDel" data-id="${r.id}">إلغاء</button>` : ""}</div></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">لا توجد حركات إهلاك بعد.</div>`}</div>`;
   }
 };
 ACT.depDetails = el => {
@@ -3193,7 +3291,7 @@ function stmtDesc(x) {
   return l.desc || e.desc || "";
 }
 /* narration-only edit from a statement line: allowed on posted, reconciled or closed-period entries (amounts untouched) */
-const descEdBtn = x => (can("vouchers") ? `<button class="ed-dsc" data-act="lineDescEd" data-id="${x.e.id}" data-i="${x.i}" title="تعديل بيان السطر فقط">${ico("pen")}</button>` : "");
+const descEdBtn = x => (can("vouchers.descEdit") ? `<button class="ed-dsc" data-act="lineDescEd" data-id="${x.e.id}" data-i="${x.i}" title="تعديل بيان السطر فقط">${ico("pen")}</button>` : "");
 ACT.lineDescEd = el => {
   const e = S.col.entries.find(x => x.id === el.dataset.id); if (!e) return; const i = +el.dataset.i; const l = e.lines[i]; if (!l) return;
   const cur = stmtDesc({ e, l, i, acc: l.accountId });
@@ -3542,7 +3640,7 @@ async function leaseAccrue(L, x) {
 }
 ACT.leaseAccr = el => { const L = leaseOf(el.dataset.id); if (!L) return;
   openModal({ title: `قيود الاستحقاق الشهرية – العقد ${L.no} – ${L.name}`, noSave: true, _live: true, wide: true,
-    body() { const L2 = leaseOf(L.id); const ms = leaseMonths(L2); const t = todayStr(); const pend = ms.filter(x => !x.e && x.date <= t); const ed = can("vouchers");
+    body() { const L2 = leaseOf(L.id); const ms = leaseMonths(L2); const t = todayStr(); const pend = ms.filter(x => !x.e && x.date <= t); const ed = can("leases.accrue");
       return `<div class="bar" style="margin-bottom:10px"><span class="pill ok">مُنشأ: ${ms.filter(x => x.e).length}</span><span class="pill ${pend.length ? "warn" : ""}">شهور منتهية بدون قيد: ${pend.length}</span><span class="pill">شهور قادمة: ${ms.filter(x => !x.e && x.date > t).length}</span><div class="sp"></div>${ed && pend.length ? `<button class="btn pri" data-act="accrAll" data-id="${L.id}">إنشاء قيود الشهور المنتهية (${pend.length})</button>` : ""}</div>
         ${!acc(L2.prepaidAcc) ? `<div class="err">لم يُحدَّد حساب الإيجار المقدم في العقد؛ عدّل العقد واختره أولاً.</div>` : ""}
         <div class="tbl-wrap"><table><thead><tr><th>الشهر</th><th>الفترة</th><th class="n">مصروف الإيجار</th><th class="n">مصروف الصيانة</th><th class="n">الإجمالي (من الإيجار المقدم)</th><th>تاريخ القيد</th><th>القيد</th><th></th></tr></thead><tbody>
@@ -3572,7 +3670,7 @@ function leaseHome() {
     const due = unpaid.filter(r => daysTo(r.due) <= 0), notDue = unpaid.filter(r => daysTo(r.due) > 0), soon = notDue.filter(r => daysTo(r.due) <= win);
     const sum = a => r2(a.reduce((x, r) => x + r.pay, 0)); const next = notDue.slice().sort((a, b) => a.due.localeCompare(b.due))[0];
     const pendAcc = act.reduce((x, L) => x + accrPending(L).length, 0);
-    if (!act.length) cards.push(`<div class="card hc"><div class="lc-head"><div class="lc-ic">${ico("lease")}</div><div><h2>العقود الإيجارية</h2><div class="muted">لا توجد عقود سارية</div></div></div><div class="empty" style="padding:22px">${can("leases") ? `<button class="btn pri" data-act="go" data-v="leases">+ إضافة عقد إيجار</button>` : "—"}</div></div>`);
+    if (!act.length) cards.push(`<div class="card hc"><div class="lc-head"><div class="lc-ic">${ico("lease")}</div><div><h2>العقود الإيجارية</h2><div class="muted">لا توجد عقود سارية</div></div></div><div class="empty" style="padding:22px">${can("leases.manage") ? `<button class="btn pri" data-act="go" data-v="leases">+ إضافة عقد إيجار</button>` : "—"}</div></div>`);
     else {
       cards.push(`<div class="card hc"><div class="lc-head"><div class="lc-ic">${ico("lease")}</div><div><h2>العقود الإيجارية</h2><div class="muted">${act.length} عقد سارٍ · ${all.length - unpaid.length} من ${all.length} دفعة مسددة</div></div><div class="sp"></div><button class="btn sm ghost" data-act="go" data-v="leases">كل العقود ←</button></div>
         <div class="mini-stats"><div class="bad"><span>المستحق (${due.length})</span><b>${fmt(sum(due))}</b></div><div><span>غير المستحق (${notDue.length})</span><b>${fmt(sum(notDue))}</b></div><div class="${pendAcc ? "warn" : ""}"><span>قيود استحقاق لم تُعمل</span><b>${pendAcc} شهر</b></div></div>
@@ -3581,7 +3679,7 @@ function leaseHome() {
       const up = [...due, ...soon].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
       cards.push(`<div class="card hc ${due.length ? "is-bad" : soon.length ? "is-warn" : "is-ok"}"><div class="lc-head"><div class="lc-ic">${ico(due.length ? "alert" : "clock")}</div><div><h2>الإيجارات المستحقة</h2><div class="muted">المستحق والقادم خلال ${win} يوماً</div></div><div class="sp"></div><button class="btn sm ghost" data-act="go" data-v="leaseDue">التفاصيل ←</button></div>
         <div class="mini-stats"><div class="bad"><span>مستحق (${due.length})</span><b>${fmt(sum(due))}</b></div><div class="warn"><span>خلال ${win} يوماً (${soon.length})</span><b>${fmt(sum(soon))}</b></div><div><span>أقرب استحقاق</span><b class="ltr">${esc(next?.due || "—")}</b></div></div>
-        <div class="lc-list">${up.length ? up.map(r => { const dd = daysTo(r.due); const c = chqOf(r); return `<div class="lc-item"><div class="lc-date ${dd < 0 ? "bad" : dd <= 7 ? "warn" : ""}"><b>${r.due.slice(8, 10)}</b><small>${r.due.slice(0, 7)}</small></div><div class="grow"><b>${esc(r.L.name)}</b><small>${esc(r.L.landlord)} · القسط ${r.k} – ${partLbl(r)}${c.no ? " · شيك " + esc(c.no) : ""}</small></div><div class="lc-side"><span class="n"><b>${fmt(r.pay)}</b></span>${dd < 0 ? `<span class="pill bad">متأخر ${-dd} يوم</span>` : dd === 0 ? '<span class="pill warn">اليوم</span>' : `<span class="pill ${dd <= 7 ? "warn" : ""}">بعد ${dd} يوم</span>`}</div>${can("leases") ? `<button class="btn sm" data-act="leaseSched" data-id="${r.L.id}">تحديث</button>` : ""}</div>`; }).join("") : `<div class="empty" style="padding:18px"><span class="pill ok">لا توجد إيجارات مستحقة أو قريبة الاستحقاق</span></div>`}</div></div>`);
+        <div class="lc-list">${up.length ? up.map(r => { const dd = daysTo(r.due); const c = chqOf(r); return `<div class="lc-item"><div class="lc-date ${dd < 0 ? "bad" : dd <= 7 ? "warn" : ""}"><b>${r.due.slice(8, 10)}</b><small>${r.due.slice(0, 7)}</small></div><div class="grow"><b>${esc(r.L.name)}</b><small>${esc(r.L.landlord)} · القسط ${r.k} – ${partLbl(r)}${c.no ? " · شيك " + esc(c.no) : ""}</small></div><div class="lc-side"><span class="n"><b>${fmt(r.pay)}</b></span>${dd < 0 ? `<span class="pill bad">متأخر ${-dd} يوم</span>` : dd === 0 ? '<span class="pill warn">اليوم</span>' : `<span class="pill ${dd <= 7 ? "warn" : ""}">بعد ${dd} يوم</span>`}</div>${can("leases.due") || can("leases.manage") ? `<button class="btn sm" data-act="leaseSched" data-id="${r.L.id}">تحديث</button>` : ""}</div>`; }).join("") : `<div class="empty" style="padding:18px"><span class="pill ok">لا توجد إيجارات مستحقة أو قريبة الاستحقاق</span></div>`}</div></div>`);
     }
   }
   return cards;
@@ -3596,13 +3694,13 @@ V.leases = {
     return `<div class="card"><div class="bar">
       <label class="fld" style="min-width:240px"><span>بحث (رقم العقد، الاسم، المؤجر، العقار)</span><input data-scope="f" data-bind="q" data-re value="${esc(f.q)}"></label>
       <label class="fld"><span>الحالة</span><select data-scope="f" data-bind="st" data-re>${opt([["active", "سارٍ"], ["ended", "منتهٍ"]], f.st, "الكل")}</select></label>
-      <div class="sp"></div>${can("leases") ? `<button class="btn pri" data-act="leaseNew">+ عقد إيجار</button>` : ""}</div>
+      <div class="sp"></div>${can("leases.manage") ? `<button class="btn pri" data-act="leaseNew">+ عقد إيجار</button>` : ""}</div>
       ${list.length ? `<div class="lease-cards">${list.map(L => { const m = leaseM(L); const sc = leaseSchedule(L); const pt = leaseParts(L); const nx = pt.find(r => !r.paid); const paid = sc.filter(r => r.paid && (!r.maint || r.mPaid)).length; const over = pt.filter(r => leaseRowSt(r) === "over").length; const ms = leaseMonths(L); const pa = accrPending(L).length; const dep = leaseDep(L);
         return `<div class="lease-card"><div class="lk-h"><div><span class="code">${esc(L.no)}</span> ${L.status === "ended" ? '<span class="pill">منتهٍ</span>' : '<span class="pill ok">سارٍ</span>'}<h3>${esc(L.name)}</h3><small>${esc(L.landlord || "")}${L.property ? " · " + esc(L.property) : ""}</small></div><div class="lk-per"><span>مدة العقد</span><b class="ltr">${esc(L.start)} → ${esc(L.end)}</b></div></div>
           ${leaseChg(L).length ? `<div class="lk-chg">${m.from ? `الشروط الحالية سارية من <b class="ltr">${esc(m.from)}</b> (تعديل على العقد)` : `يوجد تعديل على العقد يبدأ من <b class="ltr">${esc(leaseChg(L)[0].from)}</b>`}</div>` : ""}
           <div class="lk-grid"><div><span>الإيجار الشهري</span><b>${fmt(m.rentM)}</b><small>${taxTxt(m.rentM, m.rt, m.rw)}</small></div><div><span>الصيانة الشهرية</span><b>${fmt(m.maintM)}</b><small>${taxTxt(m.maintM, m.mt, m.mw)}</small></div><div><span>صافي المدفوع شهرياً</span><b>${fmt(m.totM)}</b><small>بعد الضريبة والخصم</small></div><div class="hl"><span>القسط ${FREQ[m.f] || ""} (${m.f} ${m.f === 1 ? "شهر" : "أشهر"})</span><b>${fmt(r2(m.totM * m.f))}</b></div><div><span>التأمين</span><b>${dep ? fmt(dep) : "—"}</b><small>${dep ? (L.payments?.depR ? "مسترد" : L.payments?.dep ? "مدفوع" : "غير مدفوع") : ""}</small></div><div><span>قيمة العقد (صافي المدفوع)</span><b>${fmt(sumBy(sc, r => r.pay))}</b></div></div>
           <div class="lk-st"><div><span>الأقساط</span><b>${paid} / ${sc.length} مسدد</b>${over ? ` <span class="pill bad">${over} دفعة متأخرة</span>` : ""}</div><div><span>الدفعة التالية</span>${nx ? `<b class="ltr">${esc(nx.due)}</b> <small>${partLbl(nx)}</small> ${daysTo(nx.due) < 0 ? `<span class="pill bad">متأخر ${-daysTo(nx.due)} يوم</span>` : `<span class="pill ${daysTo(nx.due) <= 30 ? "warn" : ""}">بعد ${daysTo(nx.due)} يوم</span>`}` : '<span class="pill ok">مسدد بالكامل</span>'}</div><div><span>قيود الاستحقاق</span><b>${ms.filter(x => x.e).length} / ${ms.length}</b>${pa ? ` <span class="pill warn">${pa} شهر بدون قيد</span>` : ""}</div></div>
-          <div class="acts"><button class="btn sm pri" data-act="leaseSched" data-id="${L.id}">الأقساط والشيكات</button><button class="btn sm" data-act="leaseAccr" data-id="${L.id}">قيود الاستحقاق الشهرية</button>${attBtn("leases", L.id, "أرشيف العقد " + L.no).replace('class="btn"', 'class="btn sm"').replace("المرفقات", "أرشيف العقد")}${can("leases") ? `<button class="btn sm" data-act="leaseEdit" data-id="${L.id}">تعديل العقد</button>` : ""}</div></div>`; }).join("")}</div>` : `<div class="empty">لا توجد عقود إيجار.</div>`}</div>`;
+          <div class="acts"><button class="btn sm pri" data-act="leaseSched" data-id="${L.id}">الأقساط والشيكات</button><button class="btn sm" data-act="leaseAccr" data-id="${L.id}">قيود الاستحقاق الشهرية</button>${attBtn("leases", L.id, "أرشيف العقد " + L.no).replace('class="btn"', 'class="btn sm"').replace("المرفقات", "أرشيف العقد")}${can("leases.manage") ? `<button class="btn sm" data-act="leaseEdit" data-id="${L.id}">تعديل العقد</button>` : ""}</div></div>`; }).join("")}</div>` : `<div class="empty">لا توجد عقود إيجار.</div>`}</div>`;
   }
 };
 
@@ -3692,7 +3790,7 @@ function openLease(id) {
       const nid = await put("leases", id || null, { ...d, payments: d.payments || {}, chq: d.chq || {}, ...stamp(), createdAt: ex?.createdAt || new Date().toISOString() });
       if (!id && pid) await moveAtt("leases", pid, nid);
     },
-    extra: ex ? `${attBtn("leases", id, "أرشيف العقد " + (ex.no || "")).replace("المرفقات", "أرشيف العقد")}${can("leases") ? `<button class="btn dng" data-act="leaseDel" data-id="${id}" style="margin-right:auto">حذف العقد</button>` : ""}` : attBtn("leases", (d._pid ||= newId()), "عقد جديد لم يُحفظ بعد").replace("المرفقات", "أرشيف العقد") });
+    extra: ex ? `${attBtn("leases", id, "أرشيف العقد " + (ex.no || "")).replace("المرفقات", "أرشيف العقد")}${can("leases.manage") ? `<button class="btn dng" data-act="leaseDel" data-id="${id}" style="margin-right:auto">حذف العقد</button>` : ""}` : attBtn("leases", (d._pid ||= newId()), "عقد جديد لم يُحفظ بعد").replace("المرفقات", "أرشيف العقد") });
 }
 ACT.leaseDel = el => { const L = leaseOf(el.dataset.id); if (Object.keys(L.payments || {}).length) return toast("لا يمكن حذف عقد سُجِّلت عليه أقساط مسددة؛ يمكنك تغيير حالته إلى منتهٍ", true); if (S.col.entries.some(e => e.src?.leaseAccr?.id === L.id)) return toast("لا يمكن حذف عقد عليه قيود استحقاق؛ ألغِ القيود أولاً أو غيّر حالته إلى منتهٍ", true); confirmBox("حذف عقد إيجار", `سيُحذف العقد ${L.no}. هل أنت متأكد؟`, () => del("leases", L.id), "حذف"); };
 
@@ -3703,9 +3801,9 @@ function leaseRowsHtml(rows, showLease) {
     return `<tr class="${isD ? "dep-row" : ""}">${showLease ? `<td><span class="code">${esc(r.L.no)}</span> ${esc(r.L.name)}</td><td>${esc(r.L.landlord)}</td>` : ""}<td class="n">${isD ? "—" : r.k}</td><td>${isD ? `<span class="pill ${r.kind === "dep" ? "acc" : "ok"}">${esc(r.k)}</span>` : `<span class="pill ${r.kind === "maint" ? "warn" : "acc"}">${partLbl(r)}</span>`}</td><td class="n">${esc(r.due)}</td><td class="n">${fmt(r.kind === "maint" ? r.maint : r.amt)}</td><td class="n">${fmt(r.add)}</td><td class="n">${r.ded ? fmtS(-r.ded) : fmt(0)}</td><td class="n"><b>${fmt(r.pay)}</b></td>
       <td class="code">${esc(c.no || "—")}</td><td>${esc(c.bank || "")}</td>
       <td>${st === "paid" ? `<span class="pill ok">${r.kind === "depR" ? "مسترد" : "مسدد"} ${esc(r.paid.paidAt || "")}</span>` : st === "over" ? `<span class="pill bad">${r.kind === "depR" ? "لم يُسترد – " : "متأخر "}${-dd} يوم</span>` : dd === 0 ? '<span class="pill warn">مستحق اليوم</span>' : `<span class="pill ${dd <= 30 ? "warn" : ""}">بعد ${dd} يوم</span>`}</td>
-      <td>${can("leases") ? `<button class="btn sm" data-act="leaseSched" data-id="${r.L.id}">تحديث</button>` : ""}</td></tr>`; }).join("");
+      <td>${can("leases.due") || can("leases.manage") ? `<button class="btn sm" data-act="leaseSched" data-id="${r.L.id}">تحديث</button>` : ""}</td></tr>`; }).join("");
 }
-ACT.leaseSched = el => { const L = leaseOf(el.dataset.id); if (!L) return; const ed = can("leases");
+ACT.leaseSched = el => { const L = leaseOf(el.dataset.id); if (!L) return; const ed = can("leases.due") || can("leases.manage");
   const all = [...leaseParts(L), ...depRows(L)]; const rows = {};
   for (const r of all) { const c = (L.chq || {})[r.key] || {}; rows[r.key] = { st: r.paid ? "paid" : "open", paidAt: r.paid?.paidAt || "", no: r.paid?.chqNo || c.no || "", bank: r.paid?.bank || c.bank || "" }; }
   openModal({ title: `الأقساط والشيكات – العقد ${L.no} – ${L.name}`, d: { rows }, saveLabel: "حفظ", okMsg: "تم حفظ الأقساط والشيكات", noSave: !ed, wide: true,
@@ -4017,7 +4115,7 @@ ACT.ycUndo = el => { const e = S.col.entries.find(x => x.id === el.dataset.id); 
 
 /* ================= BACKUP ================= */
 function backupNag() {
-  if (!can("master") || !S.col.entries.length) return ""; const last = settings().lastBackup; const days = last ? Math.floor((Date.now() - Date.parse(last)) / 864e5) : null;
+  if (!can("master.backup") || !S.col.entries.length) return ""; const last = settings().lastBackup; const days = last ? Math.floor((Date.now() - Date.parse(last)) / 864e5) : null;
   if (days !== null && days < 7) return "";
   return `<div class="warnbox" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b>النسخ الاحتياطي:</b><span>${days === null ? "لم تُؤخذ أي نسخة احتياطية بعد." : `آخر نسخة احتياطية منذ ${days} يوماً.`} يُنصح بأخذ نسخة أسبوعياً على الأقل.</span><span style="flex:1"></span><button class="btn sm" data-act="go" data-v="backup">أخذ نسخة الآن</button></div>`;
 }
