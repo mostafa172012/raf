@@ -509,6 +509,9 @@ html[dir=ltr] .ar-sum .per{margin-inline-start:auto}
 @media print{.side,.top,.scrim{display:none!important} body.pinned .main{margin:0}}
 .fs-row{cursor:pointer}.fs-row:hover td{background:#f6f8fb}.fs-car{display:inline-block;width:12px;color:#8a93a3;font-size:11px}
 .fs-det td{font-size:12.5px;color:#4b5565;background:#fbfcfd}.fs-det td:first-child{padding-inline-start:30px}.fs-tbl .pill{font-size:10.5px;padding:1px 7px;margin-inline-start:6px;vertical-align:1px}
+.lk-bar{border-color:color-mix(in srgb,var(--bad) 50%,var(--line));background:var(--bad-soft)}.lk-bar>.ico{color:var(--bad)}
+.lk-ro .card input,.lk-ro .card select,.lk-ro .card textarea,.modal.lk-ro .body input,.modal.lk-ro .body select,.modal.lk-ro .body textarea{pointer-events:none;opacity:.7}
+.lk-ro [data-act$="Save"],.lk-ro [data-act$="Post"],.lk-ro [data-act$="Del"],.modal.lk-ro [data-act="mSave"]{opacity:.45;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -639,6 +642,10 @@ const sbErr = e => {
   const nk = /NO_PERM_KIND:(\w*)/.exec(m); if (nk) return new Error(`ليست لديك صلاحية تسجيل أو تعديل أو حذف هذا النوع من القيود (${ENTRY_KINDS[nk[1]] || nk[1] || "قيد"})`);
   const ub = /UNBALANCED:(\S*)/.exec(m); if (ub) return new Error(`القيد ${ub[1]} غير متوازن (المدين لا يساوي الدائن)؛ لم يُحفظ`);
   if (/NO_PERM_DESC/.test(m)) return new Error("ليست لديك صلاحية تعديل بيان القيود من كشف الحساب");
+  const lk = /LOCKED:([^\n]*)/.exec(m); if (lk) return new Error(`لم يُحفظ: ${lk[1].trim() || "مستخدم آخر"} يعدّل هذا المستند أو ينفّذ هذا الإجراء الآن. انتظر حتى ينتهي ثم أعد فتح المستند لتحميل آخر نسخة.`);
+  const ar = /ACC_RULE:([^:]*):([^\n]*)/.exec(m); if (ar) return new Error(`الحساب ${ar[1]}: ${ar[2].trim()}`);
+  const cb = /CC_BLOCKED:([^\n]*)/.exec(m); if (cb) return new Error(`مركز التكلفة ${cb[1].trim()} مغلق؛ لا يُسجَّل عليه إلا بعد إعادة فتحه من شاشة مراكز التكلفة`);
+  const af = /ASSET_FLOOR:([^:]*):([-\d.]*)/.exec(m); if (af) return new Error(`الأصل ${af[1]}: لا يجوز أن تقل قيمته الدفترية عن 1 (القيمة بعد هذا القيد ${af[2]}). لا يصل الأصل إلى صفر إلا عند البيع أو التخريد بتصفير تكلفته ومجمع إهلاكه معاً.`);
   const rc = /RECONCILED:(\S*)/.exec(m); if (rc) return new Error(`القيد ${rc[1]} يتضمن حركة تمت مطابقتها بنكياً؛ لا يمكن تعديل مبالغه أو حذفه إلا بعد إلغاء ترحيل المطابقة`);
   const pc = /PERIOD_CLOSED:(\d{4}-\d{2})/.exec(m); if (pc) return new Error(`الفترة ${pc[1]} مقفلة؛ لا يمكن تسجيل أو تعديل أو حذف قيود فيها إلا بعد فتحها من شاشة "إقفال الشهور والسنوات"`);
   if (/row-level security|permission denied|violates/i.test(m)) return new Error("ليست لديك صلاحية لتنفيذ هذه العملية");
@@ -679,7 +686,7 @@ function subscribe() {
       scheduleRender();
     }).subscribe();
   } catch (e) { console.warn(e); }
-  presInit();
+  presInit(); lkInit();
 }
 /* ================= who is editing what (realtime presence) =================
    every open window announces the document it has open; a second user opening the same entry sees a warning with the other user's name */
@@ -720,6 +727,40 @@ function presBar() {
   b.innerHTML = `<svg class="ico" viewBox="0 0 24 24">${ICON.alert}</svg><div>${PRES.others.length ? `<div>هذا المستند مفتوح الآن لدى: ${ppl}</div><small>تجنّب التعديل في نفس الوقت؛ آخر من يحفظ تُعتمد نسخته وقد تضيع تعديلات الآخر.</small>` : ""}${PRES.saved ? `<div><b>${esc(PRES.saved.name)}</b> حفظ تعديلات على هذا المستند الساعة ${esc(t(PRES.saved.at))}. أعد فتح المستند قبل أن تحفظ حتى لا تُلغي تعديلاته.</div>` : ""}</div>${PRES.saved ? `<button class="btn sm" data-act="presReload">إعادة فتح المستند</button>` : ""}`;
   if (v.firstChild !== b) v.prepend(b);
 }
+/* ================= exclusive editing locks =================
+   one person at a time may change a document (or run a screen-wide action such as depreciation); others see who holds it and cannot save or act until it is released.
+   the database enforces the same rule, so a stale screen cannot overwrite the holder's work. */
+const LK = { v: null, m: null, timer: 0 };
+const LK_ACTS = /(Save|Post|Del|Delete|Unpost|Cancel|Reopen|Lock|Unlock|Close|Rev|Import|Accr|ToPi|Undo|Block|Unblock)$/;
+const LK_SCREENS = { depNew: "a:dep", yearEnd: "a:yearEnd", alloc: "a:alloc", company: "a:company" };
+const lkViewKey = () => LK_SCREENS[S.view] || (V[S.view]?.init && S.params?.id && /^[A-Za-z0-9_-]+$/.test(S.params.id) ? "d:" + S.params.id : "");
+const lkLabel = k => (k === "a:dep" ? "حركة الإهلاك" : k === "a:yearEnd" ? "إقفال السنة" : k === "a:alloc" ? "توزيع المصروفات" : k === "a:company" ? "بيانات الشركة" : "هذا المستند");
+async function lkRpc(fn, key) { try { const { data, error } = await S.sb.rpc(fn, { p_key: key, p_tab: PRES.tab }); if (error) throw error; return data || { ok: true }; } catch (e) { console.warn(e); return { ok: true, err: true }; } }
+async function lkTake(st) { if (!st) return true; const r = await lkRpc("lock_take", st.key); if (r.ok) { const was = !!st.blocked; st.held = !r.err; st.blocked = null; if (was) lkFreed(st); } else { st.held = false; st.blocked = r; } lkPaint(); return !!r.ok; }
+async function lkPeek(st) { if (!st) return; const r = await lkRpc("lock_peek", st.key); const was = !!st.blocked; st.blocked = r.ok ? null : r; if (was && r.ok) lkFreed(st); lkPaint(); }
+function lkRelease(st) { if (st?.held) { st.held = false; lkRpc("lock_release", st.key); } }
+async function lkFreed(st) { toast(`${lkLabel(st.key)} أصبح متاحاً الآن${st.key.startsWith("d:") ? "؛ تم تحميل آخر نسخة" : ""}`);
+  if (st.key.startsWith("d:")) { const id = st.key.slice(2); try { const { data } = await S.sb.from("docs").select("col,id,data").eq("id", id); for (const r of data || []) applyLocal(r.col, r.id, r.data); reindex(); } catch {} }
+  if (st === LK.v && st.key.startsWith("d:") && V[S.view]?.init) { const p = { ...(S.params || {}), _back: true }; LK.v = null; go(S.view, p); } }
+function lkSyncView() { const k = lkViewKey(); if ((LK.v?.key || "") === k) return; lkRelease(LK.v); LK.v = k ? { key: k, held: false, blocked: null } : null; if (!k) return lkPaint(); if (k.startsWith("a:")) lkTake(LK.v); else lkPeek(LK.v); }
+function lkSyncModal(m) { const id = m && typeof m.id === "string" && /^[A-Za-z0-9_-]+$/.test(m.id) && !m.noSave ? m.id : ""; const k = id && "d:" + id !== LK.v?.key ? "d:" + id : ""; if ((LK.m?.key || "") === k) return; lkRelease(LK.m); LK.m = k ? { key: k, held: false, blocked: null } : null; if (k) lkPeek(LK.m); }
+const lkWho = b => (b.self ? "أنت (في نافذة أو جهاز آخر)" : b.name || "مستخدم آخر");
+const lkTime = d => { try { return new Date(d).toLocaleTimeString(LANG() === "en" ? "en-GB" : "ar-EG", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+const lkMsg = st => `<svg class="ico" viewBox="0 0 24 24">${ICON.lock || ICON.alert}</svg><div><div><b>${esc(lkWho(st.blocked))}</b> ${st.key.startsWith("a:") ? "يعمل الآن على " + esc(lkLabel(st.key)) : "يعدّل هذا المستند الآن"}${st.blocked.since ? ` <small>منذ ${esc(lkTime(st.blocked.since))}</small>` : ""}</div><small>لا يمكنك الحفظ أو تنفيذ أي إجراء ${st.key.startsWith("a:") ? "في هذه الشاشة" : "على هذا المستند"} حتى ينتهي؛ سيُتاح لك تلقائياً عند انتهائه.</small></div>`;
+function lkPaint() {
+  const v = $("#view"); if (v) { const st = LK.v; const on = !!st?.blocked; v.classList.toggle("lk-ro", on); let b = $("#lkBar");
+    if (!on) b?.remove(); else { if (!b) { b = document.createElement("div"); b.id = "lkBar"; b.className = "pres-bar lk-bar"; } b.innerHTML = lkMsg(st); if (v.firstChild !== b) v.prepend(b); } }
+  const md = $("#modal .modal"); if (md) { const on = !!LK.m?.blocked; md.classList.toggle("lk-ro", on); let b = md.querySelector(".lk-bar"); if (!on) b?.remove(); else { if (!b) { b = document.createElement("div"); b.className = "pres-bar lk-bar"; md.querySelector(".body")?.prepend(b); } b.innerHTML = lkMsg(LK.m); } }
+}
+/* the first change in an editor takes the lock; if someone got there first the screen turns read-only */
+async function lkOnEdit(target) { const st = target.closest?.("#modal") ? LK.m : target.closest?.("#view") ? LK.v : null; if (!st || st.held || st.blocked || st._taking) return; st._taking = true; const ok = await lkTake(st); st._taking = false; if (!ok) toast(`${lkWho(st.blocked)} يعدّل ${lkLabel(st.key)} الآن؛ لن تُحفظ تعديلاتك`, true); }
+/* state-changing buttons need the lock first */
+async function lkGuard(el) { const st = el.closest("#modal") ? LK.m : el.closest("#view") ? LK.v : null; const a = el.dataset.act || ""; if (!st || !(a === "mSave" || LK_ACTS.test(a))) return true;
+  if (!st.held) await lkTake(st); if (st.blocked) { toast(`لا يمكن التنفيذ: ${lkWho(st.blocked)} ${st.key.startsWith("a:") ? "يعمل الآن على " + lkLabel(st.key) : "يعدّل هذا المستند الآن"}`, true); return false; } return true; }
+function lkTick() { for (const st of [LK.v, LK.m]) { if (!st) continue; if (st.held || st.key.startsWith("a:")) lkTake(st); else if (st.blocked) lkPeek(st); } }
+function lkInit() { clearInterval(LK.timer); LK.timer = setInterval(lkTick, 20000);
+  addEventListener("beforeunload", () => { for (const st of [LK.v, LK.m]) if (st?.held) try { fetch(SB_URL + "/rest/v1/rpc/lock_release", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + (S.session?.access_token || "") }, body: JSON.stringify({ p_key: st.key, p_tab: PRES.tab }) }); } catch {} });
+  document.addEventListener("input", e => lkOnEdit(e.target), true); document.addEventListener("change", e => lkOnEdit(e.target), true); }
 async function nextSerial(key) { const { data, error } = await S.sb.rpc("next_no", { p_key: key }); if (error) throw sbErr(error); return data; }
 async function adminCall(body) {
   const tok = S.session?.access_token || SB_KEY;
@@ -1071,6 +1112,7 @@ function render() {
   el.innerHTML = v.render(S.params);
   v.after?.(el);
   try { presTrack(); presBar(); } catch {}
+  try { lkSyncView(); lkPaint(); } catch (e) { console.warn(e); }
 }
 function scheduleRender() {
   cancelAnimationFrame(rq);
@@ -1104,7 +1146,8 @@ ACT.goBack = () => { const p = S.hist.pop(); if (!p) return go("home", { _back: 
 ACT.goHome = () => go("home");
 document.addEventListener("click", ev => {
   const el = ev.target.closest("[data-act]");
-  if (el) { const f = ACT[el.dataset.act]; if (f) { ev.preventDefault(); f(el, ev); } return; }
+  if (el) { const f = ACT[el.dataset.act]; if (f) { ev.preventDefault(); const st = el.closest("#modal") ? LK.m : el.closest("#view") ? LK.v : null; const a = el.dataset.act;
+      if (st && (a === "mSave" || LK_ACTS.test(a))) { lkGuard(el).then(ok => { if (ok) f(el, ev); }); } else f(el, ev); } return; }
   if ($("#side").classList.contains("show") && !ev.target.closest("#side") && !document.body.classList.contains("pinned")) closeSide();
 });
 /* re-render while keeping the caret in the field the user moved to */
@@ -1144,14 +1187,15 @@ ACT.pkSel = el => {
 ACT.pkClear = el => { setPath(scopeObj(el.dataset.scope), el.dataset.bind, ""); render(); };
 
 /* ================= modal ================= */
-function openModal(m) { S.md = m; renderModal(); }
-function closeModal() { S.md = null; $("#modal").innerHTML = ""; }
+function openModal(m) { S.md = m; renderModal(); try { lkSyncModal(m); } catch {} }
+function closeModal() { S.md = null; $("#modal").innerHTML = ""; try { lkSyncModal(null); } catch {} }
 function renderModal() {
   const m = S.md; if (!m) { $("#modal").innerHTML = ""; return; }
   $("#modal").innerHTML = `<div class="modal-bg"><div class="modal${m.wide ? " wide" : ""}" role="dialog" aria-modal="true"><header><h3>${esc(m.title)}</h3><button class="x" data-act="mClose" aria-label="إغلاق">×</button></header>
   <div class="body">${m.err ? `<div class="err">${esc(m.err)}</div>` : ""}${m.body()}</div>
   <footer>${m.noSave ? "" : `<button class="btn pri" data-act="mSave">${esc(m.saveLabel || "حفظ")}</button>`}<button class="btn" data-act="mClose">${m.noSave ? "إغلاق" : "إلغاء"}</button>${m.extra ? (typeof m.extra === "function" ? m.extra() : m.extra) : ""}</footer></div></div>`;
   $("#modal").querySelectorAll("input[data-part]").forEach(x => (x.indeterminate = true));
+  try { lkPaint(); } catch {}
 }
 ACT.mClose = () => closeModal();
 ACT.mSave = async el => {
