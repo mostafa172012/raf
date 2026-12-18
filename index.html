@@ -1100,7 +1100,15 @@ function renderSide() {
   <button data-act="go" data-v="me">حسابي والإعدادات</button><button data-act="pinSide">${prefs().pin ? "إلغاء تثبيت القائمة" : "تثبيت القائمة"}</button><button data-act="logout">تسجيل الخروج</button></div>`;
 }
 function renderWho() { $("#who").innerHTML = `<span>${esc(S.profile?.name || "")}</span><span class="role">${S.profile?.is_admin ? "مدير النظام" : "مستخدم"}</span>`; }
-let rq = 0;
+/* re-rendering replaces the markup; keep every scrolled box (tables, modal) and the page where the user was */
+const SCROLL_SEL = ".tbl-wrap,.modal-bg,.modal .body,.ac-list,[data-keep-scroll]";
+function keepScroll(root, fn) {
+  const box = root ? [...root.querySelectorAll(SCROLL_SEL)].map(e => [e.scrollTop, e.scrollLeft]) : [];
+  const wy = window.scrollY, wx = window.scrollX; fn();
+  if (root) [...root.querySelectorAll(SCROLL_SEL)].forEach((e, i) => { const p = box[i]; if (p && (p[0] || p[1])) { e.scrollTop = p[0]; e.scrollLeft = p[1]; } });
+  if (window.scrollY !== wy || window.scrollX !== wx) window.scrollTo(wx, wy);
+}
+let rq = 0, lastRender = "";
 function render() {
   if (!S.idx) return;
   const v = V[S.view] || V.home;
@@ -1109,8 +1117,9 @@ function render() {
   renderSide();
   const el = $("#view");
   if (VIEW_PERM[S.view] ? !viewOk(S.view) : v.perm && !can(v.perm) && !(v.perm2 && can(v.perm2))) { el.innerHTML = `<div class="card"><div class="empty">ليست لديك صلاحية على هذه الشاشة. يرجى التواصل مع مدير النظام.</div></div>`; return; }
-  el.innerHTML = v.render(S.params);
-  v.after?.(el);
+  const rk = S.view + "|" + (S.params?.id || ""); const same = rk === lastRender; lastRender = rk;
+  if (same) keepScroll(el, () => { el.innerHTML = v.render(S.params); v.after?.(el); });
+  else { el.innerHTML = v.render(S.params); v.after?.(el); }
   try { presTrack(); presBar(); } catch {}
   try { lkSyncView(); lkPaint(); } catch (e) { console.warn(e); }
 }
@@ -1136,7 +1145,7 @@ function go(v, params = {}) {
   for (const g of NAV) if (g.items.some(i => i[0] === v)) S.open[g.k] = true;
   V[v]?.init?.(params);
   if (!document.body.classList.contains("pinned")) closeSide();
-  render(); window.scrollTo(0, 0);
+  const stay = lastRender === v + "|" + (params?.id || ""); render(); if (!stay) window.scrollTo(0, 0);
   try { if (/^[a-zA-Z]+$/.test(v)) history.replaceState(null, "", "#" + v); } catch {}
 }
 
@@ -1191,9 +1200,11 @@ function openModal(m) { S.md = m; renderModal(); try { lkSyncModal(m); } catch {
 function closeModal() { S.md = null; $("#modal").innerHTML = ""; try { lkSyncModal(null); } catch {} }
 function renderModal() {
   const m = S.md; if (!m) { $("#modal").innerHTML = ""; return; }
-  $("#modal").innerHTML = `<div class="modal-bg"><div class="modal${m.wide ? " wide" : ""}" role="dialog" aria-modal="true"><header><h3>${esc(m.title)}</h3><button class="x" data-act="mClose" aria-label="إغلاق">×</button></header>
+  const same = renderModal._m === m; renderModal._m = m;
+  const paint = () => { $("#modal").innerHTML = `<div class="modal-bg"><div class="modal${m.wide ? " wide" : ""}" role="dialog" aria-modal="true"><header><h3>${esc(m.title)}</h3><button class="x" data-act="mClose" aria-label="إغلاق">×</button></header>
   <div class="body">${m.err ? `<div class="err">${esc(m.err)}</div>` : ""}${m.body()}</div>
-  <footer>${m.noSave ? "" : `<button class="btn pri" data-act="mSave">${esc(m.saveLabel || "حفظ")}</button>`}<button class="btn" data-act="mClose">${m.noSave ? "إغلاق" : "إلغاء"}</button>${m.extra ? (typeof m.extra === "function" ? m.extra() : m.extra) : ""}</footer></div></div>`;
+  <footer>${m.noSave ? "" : `<button class="btn pri" data-act="mSave">${esc(m.saveLabel || "حفظ")}</button>`}<button class="btn" data-act="mClose">${m.noSave ? "إغلاق" : "إلغاء"}</button>${m.extra ? (typeof m.extra === "function" ? m.extra() : m.extra) : ""}</footer></div></div>`; };
+  if (same) keepScroll($("#modal"), paint); else paint();
   $("#modal").querySelectorAll("input[data-part]").forEach(x => (x.indeterminate = true));
   try { lkPaint(); } catch {}
 }
