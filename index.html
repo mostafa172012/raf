@@ -75,6 +75,8 @@ body.pinned .scrim{display:none}
 .side-foot button{padding-right:12px}
 .grp li button:hover,.side-foot button:hover{color:#fff;background:rgba(255,255,255,.05)}
 .grp li button.on{color:#fff;background:rgba(255,255,255,.08);box-shadow:inset -3px 0 0 var(--acc-2);font-weight:600}
+.mod-sw{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(255,255,255,.05);border-radius:10px;padding:4px;margin-bottom:12px}.mod-sw button{background:none;border:0;color:var(--side-muted);border-radius:7px;padding:7px 4px;font-size:.8em;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.25}.mod-sw button svg{width:17px;height:17px}.mod-sw button.on{background:var(--acc);color:#12141b;font-weight:700}.mod-sw button:not(.on):hover{color:#fff}
+.mod-name{text-align:center;color:var(--acc);font-size:.85em;font-weight:600;margin:-4px 0 10px}
 .home-btn{width:100%;text-align:right;background:none;border:0;color:var(--side-ink);padding:10px 12px;border-radius:9px;cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center;margin-bottom:4px}
 .home-btn.on,.home-btn:hover{background:rgba(255,255,255,.06)}
 .side-foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.07);padding-top:12px}
@@ -914,7 +916,7 @@ const PERM_TPL = [
   { id: "_view", name: "اطلاع فقط", perms: ["vouchers.journal", "assets.reg", "leases.paid", "reports", "home"] },
   { id: "_mgr", name: "مدير مالي (كل الصلاحيات عدا إدارة المستخدمين)", perms: ["master", "vouchers", "reverse", "recon", "reconPost", "alloc", "assets", "leases", "reports", "home"] }];
 /* the permission each screen needs */
-const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", payTerms: "master.payTerms", payEmp: "payroll", payLoans: "payroll", payRuns: "payroll", payRun: "payroll", payRep: "payroll", payCfg: "payroll", payLeave: "payroll", payDocs: "payroll", ess: "self", wfCfg: "workflow.cfg", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
+const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", payTerms: "master.payTerms", payEmp: "payroll", payLoans: "payroll", payRuns: "payroll", payRun: "payroll", payRep: "payroll", payCfg: "payroll", payLeave: "payroll", payDocs: "payroll", hrHome: "payroll", ess: "self", wfCfg: "workflow.cfg", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
   rv: "vouchers.rv", pv: "vouchers.pv", jv: "vouchers.jv", si: "vouchers.si", pi: "vouchers.pi", poList: "vouchers.po", po: "vouchers.po", journal: "vouchers.journal", instruments: "vouchers.instruments", recon: "recon", reconEdit: "recon", alloc: "alloc", fxReval: "vouchers.fx",
   assetReg: "assets.reg", ast: "assets.ast", depRun: "assets.dep", depNew: "assets.dep", leases: "leases.manage", leaseDue: "leases.due", leasePaid: "leases.paid",
   taxSum: "reports.tax.sum", taxDet: "reports.tax.det", f41: "reports.tax.form", aging: "reports.rep.aging", stmt: "reports.rep.stmt", balances: "reports.rep.balances", ccStmt: "reports.rep.ccStmt", tb: "reports.rep.tb", bs: "reports.fs.bs", pl: "reports.fs.pl", soce: "reports.fs.soce", cf: "reports.fs.cf" };
@@ -1111,25 +1113,37 @@ document.addEventListener("click", e => { if (!e.target.closest(".pk")) document
 
 /* ================= views & nav ================= */
 const NAV = [
-  { k: "wf", label: "الاعتمادات والطلبات", icon: "clock", items: [["inbox", "صندوق الاعتمادات"], ["ess", "صفحتي (الإجازات والسلف)"], ["wfCfg", "إعداد دورات الاعتماد"]] },
-  { k: "master", label: "إعدادات النظام", icon: "master", perm: "master", items: [["accounts", "شجرة الحسابات"], ["banks", "تكويد البنوك والحسابات"], ["currencies", "العملات وأسعار الصرف"], ["costCenters", "مراكز التكلفة"], ["assetCats", "فئات الأصول"], ["chequeBooks", "دفاتر الشيكات"], ["taxCodes", "أكواد الضرائب"], ["payTerms", "شروط الدفع"], ["journalTypes", "أنواع اليوميات ورموزها"], ["periods", "إقفال الشهور والسنوات"], ["yearEnd", "إقفال السنة وترحيل الأرصدة"], ["users", "المستخدمون والصلاحيات", "users"], ["company", "بيانات الشركة"], ["backup", "النسخ الاحتياطي"]] },
-  { k: "vouch", label: "السندات والقيود", icon: "vouch", perm: "vouchers", items: [["rv", "سند قبض"], ["pv", "سند صرف"], ["jv", "قيد يومية"], ["si", "فاتورة مبيعات"], ["pi", "فاتورة مشتريات"], ["poList", "أوامر الشراء"], ["journal", "دفتر القيود"], ["instruments", "الشيكات والحوالات"], ["recon", "مطابقة البنوك", "recon"], ["alloc", "توزيع المصروفات العمومية", "alloc"], ["fxReval", "فروق إعادة تقييم العملة"]], hidden: { reconEdit: "مطابقة بنكية", po: "أمر شراء" } },
-  { k: "assets", label: "الأصول الثابتة", icon: "assets", perm: "assets", items: [["assetReg", "سجل الأصول"], ["ast", "قيد أصول"], ["depRun", "تشغيل الإهلاك"]], hidden: { depNew: "حركة إهلاك جديدة" } },
-  { k: "lease", label: "العقود الإيجارية", icon: "lease", perm: "leases", items: [["leases", "العقود الإيجارية"], ["leaseDue", "الإيجارات المستحقة"], ["leasePaid", "المسدد شهرياً"]] },
-  { k: "payroll", label: "الرواتب والأجور", icon: "people", perm: "payroll", items: [["payRuns", "مسيرات الرواتب"], ["payEmp", "ملفات الموظفين"], ["payLoans", "السلف والقروض"], ["payLeave", "الإجازات والأرصدة"], ["payDocs", "أرشيف مستندات الموظفين"], ["payRep", "تقارير الرواتب"], ["payCfg", "إعدادات الرواتب"]], hidden: { payRun: "payRuns" } },
-  { k: "tax", label: "الضرائب", icon: "tax", perm: "reports", items: [["taxSum", "الإقرار الضريبي (مجمع)"], ["taxDet", "تقرير الضرائب التفصيلي"], ["f41", "نموذج 41 – الخصم من المنبع"]] },
-  { k: "rep", label: "كشوف الحساب", icon: "rep", perm: "reports", items: [["stmt", "كشف حساب تفصيلي"], ["balances", "كشف حساب بأرصدة الإغلاق"], ["ccStmt", "كشف حساب مراكز التكلفة"], ["tb", "ميزان المراجعة"], ["aging", "أعمار الديون"]] },
-  { k: "fs", label: "القوائم المالية", icon: "fs", perm: "reports", items: [["bs", "قائمة المركز المالي"], ["pl", "قائمة الأرباح أو الخسائر"], ["soce", "قائمة التغير في حقوق الملكية"], ["cf", "قائمة التدفقات النقدية"]] }
+  { k: "wf", mod: "*", label: "الاعتمادات والطلبات", icon: "clock", items: [["inbox", "صندوق الاعتمادات"], ["wfCfg", "إعداد دورات الاعتماد"]] },
+  { k: "hrSelf", mod: "hr", label: "صفحتي", icon: "user", items: [["ess", "رصيد إجازاتي وسلفي وطلباتي"]] },
+  { k: "hrEmp", mod: "hr", label: "شؤون الموظفين", icon: "people", items: [["payEmp", "ملفات الموظفين"], ["payDocs", "أرشيف مستندات الموظفين"], ["payLeave", "الإجازات والأرصدة"], ["payLoans", "السلف والقروض"]] },
+  { k: "hrPay", mod: "hr", label: "الرواتب والأجور", icon: "cash", items: [["payRuns", "مسيرات الرواتب"], ["payRep", "تقارير الرواتب"]], hidden: { payRun: "مسير الرواتب" } },
+  { k: "hrCfg", mod: "hr", label: "إعدادات الموارد البشرية", icon: "master", items: [["payCfg", "إعدادات الرواتب والإجازات والمستندات"]] },
+  { k: "master", mod: "fin", label: "إعدادات النظام", icon: "master", perm: "master", items: [["accounts", "شجرة الحسابات"], ["banks", "تكويد البنوك والحسابات"], ["currencies", "العملات وأسعار الصرف"], ["costCenters", "مراكز التكلفة"], ["assetCats", "فئات الأصول"], ["chequeBooks", "دفاتر الشيكات"], ["taxCodes", "أكواد الضرائب"], ["payTerms", "شروط الدفع"], ["journalTypes", "أنواع اليوميات ورموزها"], ["periods", "إقفال الشهور والسنوات"], ["yearEnd", "إقفال السنة وترحيل الأرصدة"], ["users", "المستخدمون والصلاحيات", "users"], ["company", "بيانات الشركة"], ["backup", "النسخ الاحتياطي"]] },
+  { k: "vouch", mod: "fin", label: "السندات والقيود", icon: "vouch", perm: "vouchers", items: [["rv", "سند قبض"], ["pv", "سند صرف"], ["jv", "قيد يومية"], ["si", "فاتورة مبيعات"], ["pi", "فاتورة مشتريات"], ["poList", "أوامر الشراء"], ["journal", "دفتر القيود"], ["instruments", "الشيكات والحوالات"], ["recon", "مطابقة البنوك", "recon"], ["alloc", "توزيع المصروفات العمومية", "alloc"], ["fxReval", "فروق إعادة تقييم العملة"]], hidden: { reconEdit: "مطابقة بنكية", po: "أمر شراء" } },
+  { k: "assets", mod: "fin", label: "الأصول الثابتة", icon: "assets", perm: "assets", items: [["assetReg", "سجل الأصول"], ["ast", "قيد أصول"], ["depRun", "تشغيل الإهلاك"]], hidden: { depNew: "حركة إهلاك جديدة" } },
+  { k: "lease", mod: "fin", label: "العقود الإيجارية", icon: "lease", perm: "leases", items: [["leases", "العقود الإيجارية"], ["leaseDue", "الإيجارات المستحقة"], ["leasePaid", "المسدد شهرياً"]] },
+  { k: "tax", mod: "fin", label: "الضرائب", icon: "tax", perm: "reports", items: [["taxSum", "الإقرار الضريبي (مجمع)"], ["taxDet", "تقرير الضرائب التفصيلي"], ["f41", "نموذج 41 – الخصم من المنبع"]] },
+  { k: "rep", mod: "fin", label: "كشوف الحساب", icon: "rep", perm: "reports", items: [["stmt", "كشف حساب تفصيلي"], ["balances", "كشف حساب بأرصدة الإغلاق"], ["ccStmt", "كشف حساب مراكز التكلفة"], ["tb", "ميزان المراجعة"], ["aging", "أعمار الديون"]] },
+  { k: "fs", mod: "fin", label: "القوائم المالية", icon: "fs", perm: "reports", items: [["bs", "قائمة المركز المالي"], ["pl", "قائمة الأرباح أو الخسائر"], ["soce", "قائمة التغير في حقوق الملكية"], ["cf", "قائمة التدفقات النقدية"]] }
 ];
 const V = {};
-const navLabel = k => { for (const g of NAV) { for (const [kk, l] of g.items) if (kk === k) return [g.label, l]; if (g.hidden?.[k]) return [g.label, g.hidden[k]]; } return k === "me" ? ["", "حسابي والإعدادات"] : ["", "الرئيسية"]; };
+/* two workspaces: accounting & finance, and HR & payroll; each has its own menu and home screen */
+const MODS = { fin: { l: "الحسابات والمالية", home: "home", icon: "fs" }, hr: { l: "الموارد البشرية والرواتب", home: "hrHome", icon: "people" } };
+const modOf = v => { if (v === "home") return "fin"; if (v === "hrHome") return "hr"; for (const g of NAV) if (g.items.some(i => i[0] === v) || g.hidden?.[v]) return g.mod === "*" ? null : g.mod; return null; };
+const modOk = m => (m === "fin" ? isStaffC() && NAV.some(g => g.mod === "fin" && groupVisible(g)) : can("payroll") || can("self"));
+function modInit() { let m = ""; try { m = localStorage.getItem("raf.mod") || ""; } catch {} if (!MODS[m] || !modOk(m)) m = modOk("fin") ? "fin" : "hr"; S.mod = m; }
+function modSet(m) { if (!MODS[m] || S.mod === m) return; S.mod = m; try { localStorage.setItem("raf.mod", m); } catch {} }
+const modHome = () => (S.mod === "hr" ? (can("payroll") ? "hrHome" : can("self") ? "ess" : "inbox") : isStaffC() ? "home" : "inbox");
+const navLabel = k => { for (const g of NAV) { for (const [kk, l] of g.items) if (kk === k) return [g.label, l]; if (g.hidden?.[k]) return [g.label, g.hidden[k]]; } return k === "me" ? ["", "حسابي والإعدادات"] : k === "hrHome" ? [MODS.hr.l, "الرئيسية"] : ["", "الرئيسية"]; };
 const itemOk = (g, i) => viewOk(i[0]);
 const groupVisible = g => g.items.some(i => itemOk(g, i));
 function renderSide() {
   const s = settings();
+  const both = modOk("fin") && modOk("hr"); const hv = modHome();
   $("#side").innerHTML = `<div class="brand">${SANAD_SVG(52, "#fff")}<div class="co"><img class="logo-chip" src="${MARK}" alt=""><span>${esc(s.company || "الرواف للاستشارات")}</span></div></div>
-  <button class="home-btn ${S.view === "home" ? "on" : ""}" data-act="go" data-v="home">${ico("home")}الرئيسية</button>
-  ${NAV.filter(groupVisible).map(g => `<div class="grp ${S.open[g.k] ? "open" : ""}"><button data-act="tgl" data-g="${g.k}">${ico(g.icon)}${esc(g.label)}${ico("chev")}</button>
+  ${both ? `<div class="mod-sw">${Object.entries(MODS).map(([k, m]) => `<button class="${S.mod === k ? "on" : ""}" data-act="modGo" data-m="${k}">${ico(m.icon)}${esc(m.l)}</button>`).join("")}</div>` : `<div class="mod-name">${esc(MODS[S.mod]?.l || "")}</div>`}
+  <button class="home-btn ${S.view === hv ? "on" : ""}" data-act="go" data-v="${hv}">${ico("home")}الرئيسية</button>
+  ${NAV.filter(g => (g.mod === "*" || g.mod === S.mod) && groupVisible(g)).map(g => `<div class="grp ${S.open[g.k] ? "open" : ""}"><button data-act="tgl" data-g="${g.k}">${ico(g.icon)}${esc(g.label)}${ico("chev")}</button>
   <ul>${g.items.filter(i => itemOk(g, i)).map(([k, l]) => `<li><button class="${S.view === k ? "on" : ""}" data-act="go" data-v="${k}">${esc(l)}${k === "inbox" && wfMine().length ? ` <span class="nbadge">${wfMine().length}</span>` : ""}</button></li>`).join("")}</ul></div>`).join("")}
   <div class="side-foot"><div class="me"><span class="av">${esc((S.profile?.name || "؟").trim().charAt(0))}</span><span>${esc(S.profile?.name || "")}</span></div>
   <button data-act="go" data-v="me">حسابي والإعدادات</button><button data-act="pinSide">${prefs().pin ? "إلغاء تثبيت القائمة" : "تثبيت القائمة"}</button><button data-act="logout">تسجيل الخروج</button></div>`;
@@ -1176,6 +1190,7 @@ S.hist = [];
 function go(v, params = {}) {
   if (!params._back && S.view && (S.view !== v || JSON.stringify(S.params || {}) !== JSON.stringify(params))) { S.hist.push({ v: S.view, params: S.params || {} }); if (S.hist.length > 40) S.hist.shift(); }
   if (RESET_F.includes(v) && !params.keep && S.view !== v) delete S.f[v];
+  { const m = modOf(v); if (m && modOk(m)) modSet(m); }
   S.view = v; S.params = params; S.draft = null;
   for (const g of NAV) if (g.items.some(i => i[0] === v)) S.open[g.k] = true;
   V[v]?.init?.(params);
@@ -1186,8 +1201,9 @@ function go(v, params = {}) {
 
 /* ================= events ================= */
 const ACT = {}; const HOOK = {};
-ACT.goBack = () => { const p = S.hist.pop(); if (!p) return go("home", { _back: true }); go(p.v, { ...p.params, keep: true, _back: true }); };
-ACT.goHome = () => go("home");
+ACT.goBack = () => { const p = S.hist.pop(); if (!p) return go(modHome(), { _back: true }); go(p.v, { ...p.params, keep: true, _back: true }); };
+ACT.goHome = () => go(modHome());
+ACT.modGo = el => { modSet(el.dataset.m); go(modHome()); };
 document.addEventListener("click", ev => {
   const el = ev.target.closest("[data-act]");
   if (el) { const f = ACT[el.dataset.act]; if (f) { ev.preventDefault(); const st = el.closest("#modal") ? LK.m : el.closest("#view") ? LK.v : null; const a = el.dataset.act;
@@ -1368,7 +1384,7 @@ async function afterLogin() {
   $("#authRoot").innerHTML = `<div class="loading">جارِ تحميل البيانات…</div>`;
   await loadAll(); await loadUsers(); await wfLoadUsers(); reindex(); subscribe();
   $("#authRoot").hidden = true; $("#authRoot").innerHTML = ""; $("#app").hidden = false;
-  renderWho(); const h = (location.hash || "").slice(1); go(V[h] ? h : isStaffC() ? "home" : can("self") ? "ess" : "inbox");
+  renderWho(); modInit(); const h = (location.hash || "").slice(1); go(V[h] && h !== "home" && h !== "hrHome" ? h : modHome());
 }
 ACT.logout = async () => { try { await S.sb.auth.signOut(); } catch {} location.hash = ""; location.reload(); };
 
@@ -4380,6 +4396,69 @@ ACT.wfStepDel = el => { S.md.d.steps.splice(+el.dataset.i, 1); renderModal(); };
 ACT.wfStepMv = el => { const a = S.md.d.steps, i = +el.dataset.i; [a[i - 1], a[i]] = [a[i], a[i - 1]]; renderModal(); };
 
 ACT.runWfSend = async el => { const d = S.draft; d._err = ""; try { await runStore("draft"); await refetch("payRuns", d._id); ACT.wfSend({ dataset: { type: "PAY", id: d._id } }); } catch (e) { d._err = e.message; render(); } };
+/* ================= HR & PAYROLL HOME ================= */
+const runLines = r => (r.status === "draft" ? (r.lines || []).map(l => payCalc(l, r.ym, r.id)) : r.lines || []);
+V.hrHome = {
+  perm: "payroll",
+  render() {
+    const s = settings(); const t = todayStr(); const y = t.slice(0, 4);
+    const E = S.col.payEmp; const act = E.filter(e => (e.status || "active") !== "ended");
+    const hires = E.filter(e => (e.hire || "").startsWith(y)).length, ends = E.filter(e => (e.end || e.settle?.date || "").startsWith(y)).length;
+    const runs = [...S.col.payRuns].sort((a, b) => a.ym.localeCompare(b.ym)); const last = [...runs].reverse().find(r => r.status !== "draft") || runs[runs.length - 1];
+    const LL = last ? runLines(last) : []; const g = payTot(LL, "gross"), net = payTot(LL, "net"), insE = payTot(LL, "insEmp"), insR = payTot(LL, "insEr"), tax = payTot(LL, "tax"), loan = payTot(LL, "loan"), mart = payTot(LL, "martyrs");
+    const cost = payRound(g + insR); const avg = LL.length ? payRound(g / LL.length) : 0;
+    /* ---- headline ---- */
+    const head = `<div class="kpis">${kpi("الموظفون النشطون", 0, { raw: act.length, note: `${hires} تعيين و${ends} إنهاء خدمة في ${y}` })}${kpi("آخر مسير", 0, { raw: last ? esc(ymName(last.ym)) : "—", note: last ? runPill(last.status) : "" })}
+      ${kpi("صافي الرواتب", net, { note: last ? `${LL.length} موظف` : "" })}${kpi("تكلفة الرواتب على الشركة", cost, { note: "الإجمالي + حصة الشركة في التأمينات" })}${kpi("متوسط الأجر الإجمالي", avg)}</div>`;
+    /* ---- trend: last 12 runs ---- */
+    const tr = runs.slice(-12).map(r => { const ls = runLines(r); return { ym: r.ym, g: payTot(ls, "gross"), n: payTot(ls, "net"), c: ls.length }; }); const mm = Math.max(1, ...tr.map(x => x.g));
+    const trend = dPanel("الرواتب الشهرية", `<span class="key"><i class="k1"></i>الإجمالي</span><span class="key"><i class="k2"></i>الصافي</span><span class="key">الرقم أسفل الشهر = عدد الموظفين</span>`,
+      tr.length ? `<div class="mchart">${tr.map(x => `<div class="mc" title="${esc(ymName(x.ym))} · الإجمالي ${fmtS(x.g)} · الصافي ${fmtS(x.n)}"><div class="mc-b"><i class="k1" style="height:${(x.g / mm * 100).toFixed(1)}%"></i><i class="k2" style="height:${(x.n / mm * 100).toFixed(1)}%"></i></div><div class="mc-m">${MONTHS_AR[+x.ym.slice(5) - 1] || x.ym}</div><div class="mc-n">${x.c}</div></div>`).join("")}</div>` : `<div class="dempty">لا توجد مسيرات بعد</div>`, dLink("payRuns", "المسيرات"));
+    const brk = dPanel("تكوين آخر مسير", last ? esc(ymName(last.ym)) : "", last ? [dRow("إجمالي الاستحقاقات", g), dRow("تأمينات – حصة الموظف", -insE, { tone: "neg" }), dRow("كسب العمل", -tax, { tone: "neg" }), dRow("صندوق الشهداء", -mart, { tone: "neg" }), dRow("أقساط السلف", -loan, { tone: "neg" }), dRow("<b>صافي الرواتب</b>", net), dRow("تأمينات – حصة الشركة", insR), dRow("<b>تكلفة الشركة</b>", cost)].join("") : `<div class="dempty">لا توجد مسيرات</div>`, last ? `<button class="lnk" data-act="go" data-v="payRun" data-id="${last.id}">فتح المسير</button>` : "");
+    /* ---- departments ---- */
+    const byCc = new Map(); for (const e of act) { const k = ccOf(e.cc)?.name || "بدون إدارة"; byCc.set(k, (byCc.get(k) || 0) + 1); }
+    const costCc = new Map(); for (const l of LL) { const k = ccOf(l.cc)?.name || "بدون إدارة"; costCc.set(k, payRound((costCc.get(k) || 0) + num(l.gross) + num(l.insEr))); }
+    const deptHc = dPanel("الموظفون حسب الإدارة", `${act.length} موظف`, hbars([...byCc].map(([l, v]) => ({ l, v })).sort((a, b) => b.v - a.v), { int: true, empty: "لا يوجد موظفون" }), dLink("payEmp", "ملفات الموظفين"));
+    const deptCost = dPanel("تكلفة الرواتب حسب الإدارة", last ? esc(ymName(last.ym)) : "", hbars([...costCc].map(([l, v]) => ({ l, v })).sort((a, b) => b.v - a.v), { k: true, empty: "لا توجد بيانات" }), dLink("payRep", "التقارير"));
+    /* ---- leaves ---- */
+    const t14 = fromDayN(dayN(t) + 14); const LV = S.col.payLeaves.filter(l => l.status !== "cancelled" && (empOf(l.emp)?.status || "active") !== "ended");
+    const now = LV.filter(l => l.from <= t && l.to >= t), soon = LV.filter(l => l.from > t && l.from <= t14).sort((a, b) => a.from.localeCompare(b.from));
+    const lvRow = l => `<div class="drow"><span>${esc(empOf(l.emp)?.name || "")} <small class="muted">${esc(LEAVE_T[l.type]?.[0] || "")}</small></span><b class="ltr">${esc(l.from.slice(5))} ← ${esc(l.to.slice(5))}</b></div>`;
+    const leaves = dPanel("الإجازات", `${now.length} في إجازة اليوم · ${soon.length} خلال 14 يوماً`, (now.length || soon.length ? `${now.length ? `<div class="muted" style="font-size:.82em">في إجازة اليوم</div>${now.map(lvRow).join("")}` : ""}${soon.length ? `<div class="muted" style="font-size:.82em">قادمة</div>${soon.slice(0, 8).map(lvRow).join("")}` : ""}` : `<div class="dempty">لا توجد إجازات حالية أو قادمة</div>`), dLink("payLeave", "الإجازات"));
+    const basis = payCfg().leaveBasis || "fixed"; const lb = act.filter(e => e.hire).map(e => { const b = leaveBal(e, t); return { days: Math.max(0, b.bal), val: payRound(Math.max(0, b.bal) * dayWage(e, basis)) }; });
+    const eosCode = eosCfg().prov; const eosTot = eosCode ? payRound(sumBy(act, e => eosCalc(e, t, eosCode).amt)) : 0;
+    const openL = S.col.payLoans.filter(L => L.status !== "stopped").map(L => ({ L, rem: Math.max(0, payRound(num(L.amount) - loanPaid(L))) })).filter(x => x.rem > 0);
+    const pvWait = S.col.payLoans.filter(L => L.pvPending && !L.pvId).length;
+    const liab = dPanel("الالتزامات تجاه الموظفين", "في تاريخ اليوم", [dRow(`أرصدة الإجازات <small class="muted">(${sumBy(lb, x => x.days).toFixed(1)} يوم)</small>`, sumBy(lb, x => x.val)), eosCode ? dRow(`مكافأة نهاية الخدمة التقديرية <small class="muted">(${esc(eosPol(eosCode)?.name || "")})</small>`, eosTot) : "",
+      dRow(`السلف القائمة <small class="muted">(${openL.length} سلفة)</small>`, sumBy(openL, x => x.rem)), pvWait ? dRow(`<span class="neg">سلف معتمدة بانتظار الصرف</span>`, 0, { raw: pvWait }) : ""].join(""), dLink("payLoans", "السلف"));
+    /* ---- approvals & alerts ---- */
+    const mineN = {}; for (const r of wfMine()) mineN[r.type] = (mineN[r.type] || 0) + 1;
+    const pendHr = (S.col.wfReqs || []).filter(r => r.status === "pending" && ["LEAVE", "LOAN", "LOANPAY", "PAY"].includes(r.type));
+    const appr = dPanel("الطلبات والاعتمادات", `${wfMine().length} بانتظار اعتمادك`, Object.keys(mineN).length || pendHr.length ? [...Object.entries(mineN).map(([k, n]) => dRow(`بانتظار اعتمادك: ${esc(WF_TYPES[k] || k)}`, 0, { raw: n })), ...pendHr.filter(r => !(r.cur || []).includes(myId())).slice(0, 6).map(r => `<div class="drow"><span>${esc(WF_TYPES[r.type])} – ${esc(r.empName || r.title || "")}</span><b>${(r.cur || []).map(wfName).map(esc).join("، ")}</b></div>`)].join("") : `<div class="dempty">لا توجد طلبات معلقة</div>`, dLink("inbox", "صندوق الاعتمادات"));
+    const docs = S.col.payDocs || []; const dExp = docs.filter(d => hrState(d) === "expired" && (empOf(d.emp)?.status || "active") !== "ended"), dSoon = docs.filter(d => hrState(d) === "soon" && (empOf(d.emp)?.status || "active") !== "ended");
+    const inc = act.filter(e => hrMissing(e).missing.length).length; const noAcc = act.filter(e => !e.accountId).length, noIns = act.filter(e => !num(e.insWage) && !e.noIns).length, noUser = act.filter(e => !e.userId).length;
+    const drafts = runs.filter(r => r.status === "draft").length, unposted = runs.filter(r => r.status === "approved").length;
+    const al = [dExp.length && [`مستندات منتهية الصلاحية`, dExp.length, "payDocs", "bad"], dSoon.length && [`مستندات تنتهي خلال ${HR_WARN} يوماً`, dSoon.length, "payDocs", "warn"], inc && ["ملفات موظفين ينقصها مستندات مطلوبة", inc, "payDocs", "warn"],
+      noAcc && ["موظفون غير مربوطين بحساب في شجرة الحسابات", noAcc, "payEmp", "bad"], drafts && ["مسيرات مسودة لم تُعتمد", drafts, "payRuns", "warn"], unposted && ["مسيرات معتمدة لم تُرحّل", unposted, "payRuns", "warn"],
+      noUser && wfOn("LEAVE") && ["موظفون بلا حساب مستخدم (لا يستطيعون تقديم الطلبات)", noUser, "payEmp", ""]].filter(Boolean);
+    const alerts = dPanel("تنبيهات", al.length ? `${al.length} تنبيه` : "", al.length ? al.map(([l, n, v, c]) => `<div class="drow ${c === "bad" ? "neg" : ""}"><span><button class="lnk" data-act="go" data-v="${v}">${esc(l)}</button></span><b>${n}</b></div>`).join("") : `<div class="dempty">لا توجد تنبيهات 👍</div>`);
+    /* ---- anniversaries & probation ---- */
+    const md = t.slice(5); const ann = act.filter(e => e.hire && e.hire.slice(0, 4) < y && e.hire.slice(5, 7) === md.slice(0, 2)).sort((a, b) => a.hire.slice(5).localeCompare(b.hire.slice(5)));
+    const newc = act.filter(e => e.hire && dayN(t) - dayN(e.hire) >= 0 && dayN(t) - dayN(e.hire) < 90).sort((a, b) => b.hire.localeCompare(a.hire));
+    const people = dPanel("الموظفون الجدد وذكرى التعيين", "", (newc.length || ann.length) ? `${newc.length ? `<div class="muted" style="font-size:.82em">تعيينات آخر 90 يوماً (فترة الاختبار)</div>${newc.slice(0, 6).map(e => `<div class="drow"><span>${esc(e.name)} <small class="muted">${esc(e.job || "")}</small></span><b class="ltr">${esc(e.hire)}</b></div>`).join("")}` : ""}
+      ${ann.length ? `<div class="muted" style="font-size:.82em">ذكرى التعيين هذا الشهر</div>${ann.slice(0, 6).map(e => `<div class="drow"><span>${esc(e.name)}</span><b>${+y - +e.hire.slice(0, 4)} سنة · ${esc(e.hire.slice(5))}</b></div>`).join("")}` : ""}` : `<div class="dempty">لا يوجد</div>`, dLink("payEmp", "الموظفون"));
+    return `<div class="dhead"><img src="${MARK}" alt=""><div><h1>الموارد البشرية والرواتب</h1><span>${esc(s.company || "الرواف للاستشارات")} · ${new Date().toLocaleDateString(LANG() === "en" ? "en-GB" : "ar-EG", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span></div><div class="sp"></div>
+      <div class="bar" style="margin:0">${canPay("run") ? `<button class="btn pri" data-act="go" data-v="payRuns">${ico("cash")}مسيرات الرواتب</button>` : ""}${canPay("emp") || canPay("leave") ? `<button class="btn" data-act="go" data-v="payLeave">تسجيل إجازة</button>` : ""}${canPay("emp") ? `<button class="btn" data-act="go" data-v="payEmp">${ico("people")}الموظفون</button>` : ""}</div></div>
+      ${E.length ? "" : `<div class="card"><h2>ابدأ بإضافة الموظفين</h2><p class="muted">أضف الموظفين من «ملفات الموظفين» (أو استوردهم من Excel أو من شجرة الحسابات)، ثم اضبط «إعدادات الرواتب والإجازات والمستندات».</p><button class="btn acc" data-act="go" data-v="payEmp">ملفات الموظفين</button></div>`}
+      ${head}
+      ${dSec("الرواتب", last ? `آخر مسير: <b>${esc(ymName(last.ym))}</b>` : "", [trend, brk])}
+      ${dSec("الإدارات", "", [deptHc, deptCost])}
+      ${dSec("الإجازات والالتزامات", "", [leaves, liab])}
+      ${dSec("المتابعة", "", [appr, alerts])}
+      ${dSec("الموظفون", "", [people], "one")}`;
+  }
+};
+
 /* ================= FOREIGN-CURRENCY REVALUATION =================
    monetary balances (cash, custody, banks, customers, suppliers, staff, other receivables/payables) held in a foreign currency are restated at the closing rate;
    the difference goes to the exchange-differences account. Running it again for the same date gives zero, because earlier revaluations are already in the balances. */
