@@ -191,6 +191,10 @@ tr.sec td{font-weight:600;color:var(--ink);background:var(--surface2)!important}
 .muted{color:var(--muted)}
 .err,.okbox,.warnbox,.info{padding:9px 13px;border-radius:var(--r-sm);margin:10px 0;font-weight:500;border:1px solid transparent}
 .err{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 25%,transparent)}
+.nbadge{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-inline-start:4px}
+.wf-steps{display:flex;gap:8px;flex-wrap:wrap}.wf-step{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;min-width:170px;font-size:13px}.wf-step small{display:block;color:var(--muted);margin-top:4px}.wf-step.ok{border-color:var(--ok);background:var(--ok-soft)}.wf-step.bad{border-color:var(--bad)}.wf-step.cur{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 25%,transparent)}
+.wf-hist{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}.wf-h{border-inline-start:3px solid var(--line);padding:4px 10px;font-size:13px}.wf-h p{margin:4px 0 0}.wf-h.approve{border-color:var(--ok)}.wf-h.reject{border-color:var(--bad)}.wf-h.forward{border-color:var(--warn)}
+tr.clickable{cursor:pointer}
 .okbox{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 22%,transparent)}
 .warnbox{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 25%,transparent)}
 .info{background:var(--surface2);border:1px solid var(--line);color:var(--ink2);font-weight:400;position:relative;padding-right:36px}
@@ -631,7 +635,7 @@ const showIn = (a, k) => !!a && showList(a).includes(k);
 const CURW = { EGP: ["جنيه مصري", "قرش"], USD: ["دولار أمريكي", "سنت"], SAR: ["ريال سعودي", "هللة"], EUR: ["يورو", "سنت"], AED: ["درهم إماراتي", "فلس"] };
 
 /* ================= state ================= */
-const COLS = ["permTpl", "accounts", "banks", "bankAccounts", "currencies", "rates", "costCenters", "journalTypes", "assetCats", "entries", "depRuns", "recons", "settings", "attachments", "chequeBooks", "taxCodes", "periods", "pos", "leases", "payTerms", "payEmp", "payLoans", "payRuns", "payCfg", "payLeaves", "payDocs"];
+const COLS = ["permTpl", "accounts", "banks", "bankAccounts", "currencies", "rates", "costCenters", "journalTypes", "assetCats", "entries", "depRuns", "recons", "settings", "attachments", "chequeBooks", "taxCodes", "periods", "pos", "leases", "payTerms", "payEmp", "payLoans", "payRuns", "payCfg", "payLeaves", "payDocs", "wfCfg", "wfReqs"];
 const S = {
   sb: null, session: null, profile: null, users: [],
   col: Object.fromEntries(COLS.map(c => [c, []])),
@@ -657,6 +661,11 @@ const sbErr = e => {
   const af = /ASSET_FLOOR:([^:]*):([-\d.]*)/.exec(m); if (af) return new Error(`الأصل ${af[1]}: لا يجوز أن تقل قيمته الدفترية عن 1 (القيمة بعد هذا القيد ${af[2]}). لا يصل الأصل إلى صفر إلا عند البيع أو التخريد بتصفير تكلفته ومجمع إهلاكه معاً.`);
   const rc = /RECONCILED:(\S*)/.exec(m); if (rc) return new Error(`القيد ${rc[1]} يتضمن حركة تمت مطابقتها بنكياً؛ لا يمكن تعديل مبالغه أو حذفه إلا بعد إلغاء ترحيل المطابقة`);
   const pc = /PERIOD_CLOSED:(\d{4}-\d{2})/.exec(m); if (pc) return new Error(`الفترة ${pc[1]} مقفلة؛ لا يمكن تسجيل أو تعديل أو حذف قيود فيها إلا بعد فتحها من شاشة "إقفال الشهور والسنوات"`);
+  const wf = /(WF_[A-Z_]+)(?::([^\n]*))?/.exec(m); if (wf) { const x = (wf[2] || "").trim(); const M = { WF_PAST: "لا يمكن تقديم طلب إجازة بتاريخ سابق؛ يبدأ الطلب من اليوم أو بعده", WF_OVERLAP: "توجد إجازة مسجلة أو طلب قيد الاعتماد يتداخل مع هذه الفترة", WF_DUP: "لديك طلب سلفة قيد الاعتماد بالفعل",
+      WF_NO_EMP: "حسابك غير مربوط بملف موظف؛ تواصل مع الموارد البشرية", WF_NO_APPROVER: "لا يوجد معتمد لهذا الطلب: راجع «إعداد دورات الاعتماد» أو المدير المباشر في ملف الموظف (ولا يعتمد أحد طلبه بنفسه)", WF_OFF: "دورة الاعتماد غير مفعّلة لهذا النوع",
+      WF_PENDING: `المستند ${x} بانتظار الاعتماد؛ لا يمكن تعديله أو حذفه إلا بعد انتهاء الاعتماد أو إلغاء الطلب من صندوق الاعتمادات`, WF_NEED: `المستند ${x} يتطلب اعتماداً قبل ترحيله أو اعتماده: احفظه كمسودة ثم «إرسال للاعتماد»`, WF_CHANGED: `تم تعديل المستند ${x} بعد اعتماده؛ أرسله للاعتماد مرة أخرى`,
+      WF_FORGED: "لا يمكن تعديل حالة الاعتماد يدوياً", WF_NOT_YOURS: "هذا الطلب ليس بانتظار اعتمادك", WF_CLOSED: "انتهى هذا الطلب", WF_NOTE: "اكتب الملاحظة أو سبب الرفض", WF_ALREADY: "المستند معتمد أو بانتظار الاعتماد بالفعل", WF_NODOC: "المستند غير موجود أو ليس مسودة", WF_NOREQ: "الطلب غير موجود", WF_TYPE: "نوع غير مدعوم", WF_BAD: "بيانات غير صحيحة: " + x };
+    return new Error(M[wf[1]] || m); }
   if (/row-level security|permission denied|violates/i.test(m)) return new Error("ليست لديك صلاحية لتنفيذ هذه العملية");
   if (/Invalid login credentials/i.test(m)) return new Error("البريد الإلكتروني أو كلمة المرور غير صحيحة");
   if (/Failed to fetch|NetworkError/i.test(m)) return new Error("تعذر الاتصال بالخادم. يرجى التحقق من الاتصال بالإنترنت.");
@@ -875,6 +884,8 @@ const canK = (kind, act) => { kind = String(kind || "JV").toUpperCase();
   if (kind === "REV") return can("reverse"); if (kind === "CLS" || kind === "OP") return can("master.yearEnd");
   return act === "draft" ? can(`vouchers.${vk(kind)}.draft`) || can(`vouchers.${vk(kind)}.post`) : can(`vouchers.${vk(kind)}.${act}`); };
 const PERM_TREE = [
+  { k: "self", l: "الصفحة الشخصية للموظف (رصيد الإجازات والسلف وتقديم الطلبات)" },
+  { k: "workflow", l: "دورات الاعتماد (الورك فلو)", c: [["workflow.cfg", "إعداد دورات الاعتماد"], ["workflow.all", "الاطلاع على كل الطلبات"]] },
   { k: "payroll", l: "الرواتب والأجور (سرية)", c: [["payroll.emp", "ملفات الموظفين والسلف"], ["payroll.run", "إعداد مسير الرواتب"], ["payroll.post", "ترحيل قيد الرواتب وصرفها"], ["payroll.leave", "تسجيل الإجازات"], ["payroll.docs", "أرشيف مستندات الموظفين"], ["payroll.cfg", "إعدادات الرواتب"], ["payroll.rep", "تقارير الرواتب"]] },
   { k: "master", l: "إعدادات النظام", c: [["master.accounts", "شجرة الحسابات"], ["master.banks", "تكويد البنوك والحسابات"], ["master.currencies", "العملات وأسعار الصرف"], ["master.costCenters", "مراكز التكلفة"], ["master.assetCats", "فئات الأصول"], ["master.chequeBooks", "دفاتر الشيكات"], ["master.taxCodes", "أكواد الضرائب"], ["master.payTerms", "شروط الدفع"], ["master.journalTypes", "أنواع اليوميات ورموزها"], ["master.periods", "إقفال الشهور والسنوات"], ["master.yearEnd", "إقفال السنة وترحيل الأرصدة"], ["master.company", "بيانات الشركة"], ["master.backup", "النسخ الاحتياطي"]] },
   { k: "vouchers", l: "السندات والقيود", c: [
@@ -899,10 +910,11 @@ const homeOk = k => !!S.profile && (S.profile.is_admin || !(S.profile.perms || [
 const PERM_TPL = [
   { id: "_acc", name: "محاسب", perms: ["vouchers.rv", "vouchers.pv", "vouchers.jv", "vouchers.si", "vouchers.pi", "vouchers.po", "vouchers.journal", "vouchers.instruments", "vouchers.descEdit", "recon", "assets.reg", "assets.ast", "leases.due", "leases.paid", "reports", "home"] },
   { id: "_senior", name: "رئيس حسابات", perms: ["vouchers", "reverse", "recon", "reconPost", "alloc", "assets", "leases", "reports", "home", "master.accounts", "master.costCenters", "master.banks", "master.currencies", "master.chequeBooks"] },
+  { id: "_ess", name: "موظف (الصفحة الشخصية فقط)", perms: ["self"] },
   { id: "_view", name: "اطلاع فقط", perms: ["vouchers.journal", "assets.reg", "leases.paid", "reports", "home"] },
   { id: "_mgr", name: "مدير مالي (كل الصلاحيات عدا إدارة المستخدمين)", perms: ["master", "vouchers", "reverse", "recon", "reconPost", "alloc", "assets", "leases", "reports", "home"] }];
 /* the permission each screen needs */
-const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", payTerms: "master.payTerms", payEmp: "payroll", payLoans: "payroll", payRuns: "payroll", payRun: "payroll", payRep: "payroll", payCfg: "payroll", payLeave: "payroll", payDocs: "payroll", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
+const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", payTerms: "master.payTerms", payEmp: "payroll", payLoans: "payroll", payRuns: "payroll", payRun: "payroll", payRep: "payroll", payCfg: "payroll", payLeave: "payroll", payDocs: "payroll", ess: "self", wfCfg: "workflow.cfg", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
   rv: "vouchers.rv", pv: "vouchers.pv", jv: "vouchers.jv", si: "vouchers.si", pi: "vouchers.pi", poList: "vouchers.po", po: "vouchers.po", journal: "vouchers.journal", instruments: "vouchers.instruments", recon: "recon", reconEdit: "recon", alloc: "alloc", fxReval: "vouchers.fx",
   assetReg: "assets.reg", ast: "assets.ast", depRun: "assets.dep", depNew: "assets.dep", leases: "leases.manage", leaseDue: "leases.due", leasePaid: "leases.paid",
   taxSum: "reports.tax.sum", taxDet: "reports.tax.det", f41: "reports.tax.form", aging: "reports.rep.aging", stmt: "reports.rep.stmt", balances: "reports.rep.balances", ccStmt: "reports.rep.ccStmt", tb: "reports.rep.tb", bs: "reports.fs.bs", pl: "reports.fs.pl", soce: "reports.fs.soce", cf: "reports.fs.cf" };
@@ -1099,6 +1111,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".pk")) document
 
 /* ================= views & nav ================= */
 const NAV = [
+  { k: "wf", label: "الاعتمادات والطلبات", icon: "clock", items: [["inbox", "صندوق الاعتمادات"], ["ess", "صفحتي (الإجازات والسلف)"], ["wfCfg", "إعداد دورات الاعتماد"]] },
   { k: "master", label: "إعدادات النظام", icon: "master", perm: "master", items: [["accounts", "شجرة الحسابات"], ["banks", "تكويد البنوك والحسابات"], ["currencies", "العملات وأسعار الصرف"], ["costCenters", "مراكز التكلفة"], ["assetCats", "فئات الأصول"], ["chequeBooks", "دفاتر الشيكات"], ["taxCodes", "أكواد الضرائب"], ["payTerms", "شروط الدفع"], ["journalTypes", "أنواع اليوميات ورموزها"], ["periods", "إقفال الشهور والسنوات"], ["yearEnd", "إقفال السنة وترحيل الأرصدة"], ["users", "المستخدمون والصلاحيات", "users"], ["company", "بيانات الشركة"], ["backup", "النسخ الاحتياطي"]] },
   { k: "vouch", label: "السندات والقيود", icon: "vouch", perm: "vouchers", items: [["rv", "سند قبض"], ["pv", "سند صرف"], ["jv", "قيد يومية"], ["si", "فاتورة مبيعات"], ["pi", "فاتورة مشتريات"], ["poList", "أوامر الشراء"], ["journal", "دفتر القيود"], ["instruments", "الشيكات والحوالات"], ["recon", "مطابقة البنوك", "recon"], ["alloc", "توزيع المصروفات العمومية", "alloc"], ["fxReval", "فروق إعادة تقييم العملة"]], hidden: { reconEdit: "مطابقة بنكية", po: "أمر شراء" } },
   { k: "assets", label: "الأصول الثابتة", icon: "assets", perm: "assets", items: [["assetReg", "سجل الأصول"], ["ast", "قيد أصول"], ["depRun", "تشغيل الإهلاك"]], hidden: { depNew: "حركة إهلاك جديدة" } },
@@ -1117,7 +1130,7 @@ function renderSide() {
   $("#side").innerHTML = `<div class="brand">${SANAD_SVG(52, "#fff")}<div class="co"><img class="logo-chip" src="${MARK}" alt=""><span>${esc(s.company || "الرواف للاستشارات")}</span></div></div>
   <button class="home-btn ${S.view === "home" ? "on" : ""}" data-act="go" data-v="home">${ico("home")}الرئيسية</button>
   ${NAV.filter(groupVisible).map(g => `<div class="grp ${S.open[g.k] ? "open" : ""}"><button data-act="tgl" data-g="${g.k}">${ico(g.icon)}${esc(g.label)}${ico("chev")}</button>
-  <ul>${g.items.filter(i => itemOk(g, i)).map(([k, l]) => `<li><button class="${S.view === k ? "on" : ""}" data-act="go" data-v="${k}">${esc(l)}</button></li>`).join("")}</ul></div>`).join("")}
+  <ul>${g.items.filter(i => itemOk(g, i)).map(([k, l]) => `<li><button class="${S.view === k ? "on" : ""}" data-act="go" data-v="${k}">${esc(l)}${k === "inbox" && wfMine().length ? ` <span class="nbadge">${wfMine().length}</span>` : ""}</button></li>`).join("")}</ul></div>`).join("")}
   <div class="side-foot"><div class="me"><span class="av">${esc((S.profile?.name || "؟").trim().charAt(0))}</span><span>${esc(S.profile?.name || "")}</span></div>
   <button data-act="go" data-v="me">حسابي والإعدادات</button><button data-act="pinSide">${prefs().pin ? "إلغاء تثبيت القائمة" : "تثبيت القائمة"}</button><button data-act="logout">تسجيل الخروج</button></div>`;
 }
@@ -1353,9 +1366,9 @@ async function afterLogin() {
   S.profile = prof; applyPrefs();
   if (prof.must_change_pw) return showChangePw(true);
   $("#authRoot").innerHTML = `<div class="loading">جارِ تحميل البيانات…</div>`;
-  await loadAll(); await loadUsers(); reindex(); subscribe();
+  await loadAll(); await loadUsers(); await wfLoadUsers(); reindex(); subscribe();
   $("#authRoot").hidden = true; $("#authRoot").innerHTML = ""; $("#app").hidden = false;
-  renderWho(); const h = (location.hash || "").slice(1); go(V[h] ? h : "home");
+  renderWho(); const h = (location.hash || "").slice(1); go(V[h] ? h : isStaffC() ? "home" : can("self") ? "ess" : "inbox");
 }
 ACT.logout = async () => { try { await S.sb.auth.signOut(); } catch {} location.hash = ""; location.reload(); };
 
@@ -1388,6 +1401,7 @@ function rateLatest(cur, date) { const r = rateFor(cur, date); if (num(r)) retur
   let b = null; for (const x of S.idx.ledger) if (lCur(x) === cur && x.date <= date && num(x.l.rate) > 0 && (!b || x.date > b.date)) b = x; return b ? { r: num(b.l.rate), exact: false, from: b.date, used: true } : { r: 0, exact: false }; }
 V.home = {
   render() {
+    if (!isStaffC()) { const n = wfMine().length; return `<div class="card"><h2>مرحباً ${esc(S.profile?.name || "")}</h2><div class="bar">${can("self") ? `<button class="btn pri" data-act="go" data-v="ess">صفحتي: الإجازات والسلف</button>` : ""}<button class="btn" data-act="go" data-v="inbox">صندوق الاعتمادات${n ? ` (${n})` : ""}</button></div></div>`; }
     const s = settings(); const t = todayStr(); const ys = yearStart(t);
     const fsBal = code => { let tot = 0; for (const a of S.idx.accs) if (a.fsLine === code && isLeaf(a)) tot += sumLines([a.id], null, t).close; return tot; };
     const setup = !S.col.accounts.length;
@@ -2475,6 +2489,7 @@ const lineOut = (accountId, side, fc, cur, rate, extra = {}) => {
 };
 function lockedReason(e) {
   if (!e) return "";
+  if (e.wf?.status === "pending") return "المستند بانتظار الاعتماد؛ لا يمكن تعديله حتى ينتهي الاعتماد أو يُلغى الطلب من صندوق الاعتمادات.";
   if (isClosedDate(e.date)) return closedMsg(e.date);
   if (e.kind === "ALC") return "قيد توزيع المصروفات العمومية يُدار من شاشة \"توزيع المصروفات العمومية\"، ويُلغى منها فقط.";
   if (e.src?.leaseAccr) return "قيد استحقاق إيجار شهري يُدار من شاشة عقود الإيجار (قيود الاستحقاق الشهرية)، ويُلغى منها.";
@@ -2497,9 +2512,11 @@ HOOK.dateCh = (el, d) => {
   if (d.currency && d.currency !== BASE() && !d._rateManual) d.rate = rateFor(d.currency, d.date);
 };
 function formFooter(d) {
-  const locked = d._locked;
-  return `${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}${locked ? `<div class="info">${esc(locked)}</div>` : ""}
-  <div class="bar" style="margin-top:12px">${!locked ? `${canK(d.kind, "post") ? `<button class="btn pri" data-act="entrySave" data-st="posted">حفظ وترحيل</button>` : ""}${canK(d.kind, "draft") && (!d._id || d.status !== "posted" || canK(d.kind, "post")) ? `<button class="btn" data-act="entrySave" data-st="draft">حفظ كمسودة</button>` : ""}${!canK(d.kind, "post") && !canK(d.kind, "draft") ? `<span class="muted">عرض فقط – ليست لديك صلاحية الحفظ لهذا النوع</span>` : ""}` : ""}
+  const locked = d._locked; const ex = d._id && S.col.entries.find(x => x.id === d._id); const wfk = ["JV", "PV", "RV", "PI", "SI"].includes(d.kind) && wfOn(d.kind) && (!ex || ex.status !== "posted"); const wf = ex?.wf;
+  const postBtn = !wfk ? `<button class="btn pri" data-act="entrySave" data-st="posted">حفظ وترحيل</button>` : wf?.status === "approved" ? `<button class="btn pri" data-act="entrySave" data-st="posted">ترحيل (معتمد)</button>` : "";
+  const sendBtn = wfk && ex && ex.status === "draft" && (!wf || wf.status === "rejected") && canK(d.kind, "draft") ? `<button class="btn acc" data-act="wfSend" data-type="${d.kind}" data-id="${ex.id}">إرسال للاعتماد</button>` : "";
+  return `${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}${["JV", "PV", "RV", "PI", "SI"].includes(d.kind) && (!ex || ex.status !== "posted") ? wfDocNote(wf, d.kind) : ""}${locked && wf?.status !== "pending" ? `<div class="info">${esc(locked)}</div>` : ""}
+  <div class="bar" style="margin-top:12px">${!locked ? `${canK(d.kind, "post") ? postBtn : ""}${sendBtn}${canK(d.kind, "draft") && (!d._id || d.status !== "posted" || canK(d.kind, "post")) ? `<button class="btn" data-act="entrySave" data-st="draft">حفظ كمسودة</button>` : ""}${!canK(d.kind, "post") && !canK(d.kind, "draft") ? `<span class="muted">عرض فقط – ليست لديك صلاحية الحفظ لهذا النوع</span>` : ""}` : ""}
   ${d._id ? "" : attBtn("entries", (d._pid ||= newId()), "مستند جديد لم يُحفظ بعد")}${d._id ? `${attBtn("entries", d._id, d._no)}${histBtn(d._id)}<button class="btn" data-act="printEntry" data-id="${d._id}">${ico("print")}طباعة</button><button class="btn" data-act="xlsEntry" data-id="${d._id}">${ico("xls")}إكسيل</button><button class="btn" data-act="newOf" data-v="${d.kind.toLowerCase()}">+ جديد</button>${d.kind === "JV" && can("vouchers.jv.copy") && (canK("JV", "post") || canK("JV", "draft")) ? `<button class="btn" data-act="jvCopy" title="فتح قيد يومية جديد بنفس الحسابات والمبالغ ومراكز التكلفة">${ico("copy")}نسخ القيد</button>` : ""}${whtBtn(S.col.entries.find(x => x.id === d._id))}${revBtn(S.col.entries.find(x => x.id === d._id))}` : ""}
   <button class="btn" data-act="go" data-v="journal">دفتر القيود</button>${d._id && !locked && (d.kind === "AST" ? canK("AST") : canK(d.kind, "del")) ? `<button class="btn dng" data-act="entryDel" data-id="${d._id}" style="margin-right:auto">حذف</button>` : ""}</div>`;
 }
@@ -2514,14 +2531,14 @@ function savedDialog(d, r) {
   openModal({ title: "تم الحفظ", noSave: true, _live: true,
     body() { const n = attOf("entries", r.id).length; return `<div class="saved"><div class="saved-ic">✓</div><div><div class="saved-t">تم حفظ ${esc(nm)} بنجاح</div><div class="saved-no">الرقم: <b class="code">${esc(r.no)}</b> · الحالة: ${d.status === "posted" ? "مرحَّل" : "مسودة"}</div></div></div>
       ${n ? `<div class="okbox">المستندات المؤرشفة: ${n}</div>` : `<div class="warnbox">تنبيه: لم تُرفق أي مستندات مؤيدة لهذا ${esc(nm)}. يمكنك إرفاقها الآن أو لاحقاً من دفتر القيود.</div>`}`; },
-    extra: () => `<button class="btn pri" data-act="printEntry" data-id="${r.id}">${ico("print")}طباعة</button>${whtBtn(S.col.entries.find(x => x.id === r.id))}<button class="btn" data-act="newOf" data-v="${d.kind.toLowerCase()}">+ ${esc(nm)} جديد</button>${attBtn("entries", r.id, r.no)}` });
+    extra: () => `${d.status === "draft" && wfOn(d.kind) && ["JV", "PV", "RV", "PI", "SI"].includes(d.kind) ? `<button class="btn acc" data-act="wfSend" data-type="${d.kind}" data-id="${r.id}">إرسال للاعتماد</button>` : ""}<button class="btn pri" data-act="printEntry" data-id="${r.id}">${ico("print")}طباعة</button>${whtBtn(S.col.entries.find(x => x.id === r.id))}<button class="btn" data-act="newOf" data-v="${d.kind.toLowerCase()}">+ ${esc(nm)} جديد</button>${attBtn("entries", r.id, r.no)}` });
 }
 function loadDraftFor(kind, params) {
   const e = params.id && S.col.entries.find(x => x.id === params.id);
   if (e) { const d = clone(e.src || {}); d._id = e.id; d._no = e.no; d._locked = lockedReason(e); d.kind = kind; d.jt = e.jt; d.date = e.date; d.desc = e.desc; d.ref = e.ref || ""; d.status = e.status; return d; }
   return null;
 }
-const entryBadge = d => (d._no ? `<div class="bar"><span class="pill acc" style="font-size:.95em">${esc(d._no)}</span>${d.status === "draft" ? '<span class="pill warn">مسودة</span>' : '<span class="pill ok">مرحّل</span>'}${S.col.entries.find(x => x.id === d._id)?.reversedBy ? '<span class="pill bad">معكوس</span>' : ""}${d.instNo ? `<span class="pill">${esc(d.instNo)}</span>` : ""}</div>` : "");
+const entryBadge = d => (d._no ? `<div class="bar"><span class="pill acc" style="font-size:.95em">${esc(d._no)}</span>${d.status === "draft" ? '<span class="pill warn">مسودة</span>' : '<span class="pill ok">مرحّل</span>'}${d.status === "draft" && S.col.entries.find(x => x.id === d._id)?.wf ? wfPill(S.col.entries.find(x => x.id === d._id).wf.status) : ""}${S.col.entries.find(x => x.id === d._id)?.reversedBy ? '<span class="pill bad">معكوس</span>' : ""}${d.instNo ? `<span class="pill">${esc(d.instNo)}</span>` : ""}</div>` : "");
 ACT.entrySave = async el => {
   const d = S.draft; d._err = "";
   try {
@@ -2531,10 +2548,12 @@ ACT.entrySave = async el => {
       if (d._dupSig !== sig) { const dp = pvDupes(d); if (dp.length) { d._dupSig = sig; fail(`تنبيه – احتمال صرف مزدوج: يوجد ${dp.length > 1 ? dp.length + " سندات صرف" : "سند صرف"} لنفس المستفيد وبنفس المبلغ خلال ${PV_DUP_DAYS} أيام: ${dp.slice(0, 3).map(e => `${e.no} بتاريخ ${e.date}`).join("، ")}. راجع قبل الصرف، وإذا كان الصرف صحيحاً اضغط «حفظ وترحيل» مرة أخرى للتأكيد.`); } } }
     if (d.kind === "PV" && d.method === "trf" && !(d.instNo || "").trim()) { const y = (d.date || todayStr()).slice(0, 4); d.instNo = `TRF-${y}-` + String(await nextSerial("TRF-" + y)).padStart(4, "0"); }
     const built = BUILD[d.kind](d); built.status = el.dataset.st;
+    { const ex = d._id && S.col.entries.find(x => x.id === d._id); if (ex?.wf && ex.status !== "posted" && built.status === "posted") built.wf = ex.wf; }
     built.src = clone(Object.fromEntries(Object.entries(d).filter(([k]) => !k.startsWith("_"))));
     const r = await saveEntry(built, d._id);
     if (!d._id && d._pid) await moveAtt("entries", d._pid, r.id);
     if (d.poRef && built.status === "posted") { try { await patch("pos", d.poRef.id, { status: "invoiced", piNo: r.no, piId: r.id }); } catch (er) { toast("حُفظت الفاتورة، لكن تعذر تحديث حالة أمر الشراء: " + er.message, true); } }
+    if (d.loanRef && built.status === "posted") { try { await patch("payLoans", d.loanRef, { pvId: r.id, pvNo: r.no, pvPending: false, ...stamp() }); } catch {} }
     if (d.leaseRef && built.status === "posted") { try { await markLeasePaid(d.leaseRef, { paidAt: d.date, ref: r.no, entryId: r.id, chqNo: d.method && d.method !== "cash" ? (d.instNo || "").trim() : "", bank: d.method && d.method !== "cash" && d.bankAcc ? baLabel(baOf(d.bankAcc)) : "" }); } catch (er) { toast("حُفظ السند، لكن تعذر تحديث حالة قسط الإيجار: " + er.message, true); } }
     d.status = built.status; go("journal");
     savedDialog(d, r);
@@ -2832,9 +2851,9 @@ V.po = {
       <table class="tots" style="width:min(420px,100%);margin:14px 0 0 auto"><tbody><tr><td>الإجمالي قبل الضريبة</td><td class="n" data-cell="psub">${fmt(t.sub)}</td></tr><tr><td>ضريبة القيمة المضافة (${num(d.vat)}%)</td><td class="n" data-cell="pvat">${fmt(t.vat)}</td></tr><tr class="tot"><td>الإجمالي (${esc(d.currency)})</td><td class="n" data-cell="ptot">${fmt(t.total)}</td></tr></tbody></table>
       ${ptOf(d.payTerm) ? `<h3 style="margin-top:14px">جدول الدفعات حسب شروط الدفع</h3>${ptTable(ptOf(d.payTerm), t.total, { po: d.date, delivery: d.delivery }, d.currency)}` : ""}
       <label class="fld" style="margin-top:12px"><span>ملاحظات</span><textarea data-bind="notes" ${dis}>${esc(d.notes)}</textarea></label>
-      ${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}
+      ${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}${d.status === "draft" ? wfDocNote(d.wf, "PO") : ""}
       <div class="bar" style="margin-top:12px">
-        ${!ro ? `<button class="btn pri" data-act="poSave" data-st="approved">حفظ واعتماد</button><button class="btn" data-act="poSave" data-st="draft">حفظ كمسودة</button>` : ""}
+        ${!ro && d.wf?.status !== "pending" ? `${!wfOn("PO") || d.wf?.status === "approved" || d.status === "approved" ? `<button class="btn pri" data-act="poSave" data-st="approved">حفظ واعتماد</button>` : ""}${d.status !== "approved" ? `<button class="btn" data-act="poSave" data-st="draft">حفظ كمسودة</button>` : ""}${wfOn("PO") && d._id && d.status === "draft" && (!d.wf || d.wf.status === "rejected") ? `<button class="btn acc" data-act="wfSend" data-type="PO" data-id="${d._id}">إرسال للاعتماد</button>` : ""}` : ""}
         ${d._id ? "" : attBtn("pos", (d._pid ||= newId()), "أمر شراء جديد لم يُحفظ بعد").replace("المرفقات", "الأرشيف")}${d._id ? `${attBtn("pos", d._id, "أمر الشراء " + d.no).replace("المرفقات", "الأرشيف")}<button class="btn" data-act="poPrint" data-id="${d._id}">${ico("print")}طباعة / PDF</button>` : ""}
         ${d._id && d.status === "approved" && can("vouchers.po") ? `<button class="btn acc" data-act="poToPi">تحويل إلى فاتورة مشتريات</button>` : ""}
         ${d._id && !["invoiced", "cancelled"].includes(d.status) && can("vouchers.po") ? `<button class="btn dng" data-act="poCancel">إلغاء الأمر</button>` : ""}
@@ -3654,6 +3673,8 @@ function openEmp(id) {
         <label class="fld"><span>تاريخ التعيين <i>*</i></span><input type="date" data-scope="md" data-bind="d.hire" value="${esc(d.hire)}"></label>
         <label class="fld"><span>تاريخ انتهاء الخدمة</span><input type="date" data-scope="md" data-bind="d.end" value="${esc(d.end)}"></label>
         <label class="fld"><span>الحالة</span><select data-scope="md" data-bind="d.status">${opt(Object.entries(EMP_ST), d.status)}</select></label></div>
+        <h3>حساب المستخدم والمدير المباشر</h3><div class="grid"><label class="fld s2"><span>حساب الموظف في البرنامج (للصفحة الشخصية)</span><select data-scope="md" data-bind="d.userId">${opt((S.wfUsers || []).filter(u => u.id === d.userId || !S.col.payEmp.some(e => e.id !== id && e.userId === u.id)).map(u => [u.id, u.name]), d.userId || "", "— غير مربوط —")}</select><small class="muted">يرى منه رصيد إجازاته وسلفه ويقدّم الطلبات (أعطه صلاحية «الصفحة الشخصية للموظف»)</small></label>
+          <label class="fld s2"><span>المدير المباشر (يعتمد طلباته)</span><select data-scope="md" data-bind="d.managerUser">${opt((S.wfUsers || []).filter(u => u.id !== d.userId).map(u => [u.id, u.name]), d.managerUser || "", "— بدون —")}</select></label></div>
         <h3>الربط بالحسابات</h3><div class="grid"><label class="fld wide"><span>حساب الموظف في شجرة الحسابات (ذمم العاملين)</span><select data-scope="md" data-bind="d.accountId" data-re>${accOptions(d.accountId, a => a.kind === "employee" && (!used.includes(a.id) || a.id === d.accountId), "— بدون —")}</select>
           <small class="muted">${sugg ? `يوجد حساب بنفس الرقم الوظيفي: <a href="#" data-act="empLinkSug" data-id="${sugg.id}">${esc(sugg.code + " — " + sugg.name)}</a>` : "تُخصم عليه أقساط السلف والقروض، ويظهر في كشف حسابه أقساطه فقط (وليس راتبه)"}</small></label></div>
         <h3>الراتب الشهري الثابت</h3><div class="grid">${fixed.map(i => `<label class="fld"><span>${esc(i.name)}${i.code === "BASIC" ? " <i>*</i>" : ""}</span><input type="number" step="any" min="0" data-scope="md" data-bind="d.pay.${i.code}" data-re value="${esc(d.pay[i.code] ?? "")}"></label>`).join("")}
@@ -3700,7 +3721,7 @@ V.payLoans = {
       <label class="fld"><span>الحالة</span><select data-scope="f" data-bind="st" data-re>${opt([["open", "قائمة (عليها رصيد)"], ["done", "مسددة أو موقوفة"]], f.st, "الكل")}</select></label><div class="sp"></div>${repTools()}${canPay("emp") ? `<button class="btn pri" data-act="loanNew">+ سلفة / قرض</button>` : ""}</div>
       ${L.length ? `<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th>النوع</th><th>التاريخ</th><th class="n">المبلغ</th><th class="n">عدد الأقساط</th><th class="n">القسط الشهري</th><th>بداية الخصم</th><th class="n">المسدد</th><th class="n">المتبقي</th><th>الحالة</th><th></th></tr></thead><tbody>
         ${L.map(x => `<tr><td>${esc(empLabel(empOf(x.emp)))}</td><td>${esc(x.type)}</td><td class="n">${esc(x.date)}</td><td class="n">${fmt(x.amount)}</td><td class="n">${num(x.n)}</td><td class="n">${fmt(x.inst)}</td><td class="n">${esc(x.start)}</td><td class="n">${fmt(x.paid)}</td><td class="n"><b>${fmt(x.rem)}</b></td>
-          <td>${x.status === "stopped" ? '<span class="pill">موقوفة</span>' : x.rem <= 0 ? '<span class="pill ok">مسددة</span>' : '<span class="pill acc">قائمة</span>'}${x.pvNo ? ` <span class="pill">صُرفت ${esc(x.pvNo)}</span>` : ""}</td><td><div class="acts"><button class="btn sm" data-act="loanEdit" data-id="${x.id}">عرض</button></div></td></tr>`).join("")}
+          <td>${x.status === "stopped" ? '<span class="pill">موقوفة</span>' : x.rem <= 0 ? '<span class="pill ok">مسددة</span>' : '<span class="pill acc">قائمة</span>'}${x.pvNo ? ` <span class="pill">صُرفت ${esc(x.pvNo)}</span>` : x.pvPending ? ' <span class="pill warn">بانتظار الصرف</span>' : ""}</td><td><div class="acts"><button class="btn sm" data-act="loanEdit" data-id="${x.id}">عرض</button></div></td></tr>`).join("")}
         <tr class="tot"><td colspan="3">الإجمالي</td><td class="n">${fmt(sumBy(L, x => num(x.amount)))}</td><td colspan="3"></td><td class="n">${fmt(sumBy(L, x => x.paid))}</td><td class="n">${fmt(sumBy(L, x => x.rem))}</td><td colspan="2"></td></tr></tbody></table></div>`
       : `<div class="empty">لا توجد سلف أو قروض.</div>`}
       <div class="info">الأقساط تُخصم تلقائياً في مسير الرواتب من الشهر المحدد، وتُقيَّد دائنة على حساب الموظف في شجرة الحسابات. صرف السلفة نفسها يتم بسند صرف (زر «صرف السلفة» يفتحه جاهزاً) مديناً على حساب الموظف. أنواع السلف: ${esc(types.join("، "))}.</div></div>`;
@@ -3759,7 +3780,7 @@ V.payRun = {
   live: false, perm: "payroll", title: p => "مسير رواتب " + ymName(S.col.payRuns.find(r => r.id === p.id)?.ym || ""),
   init(p) { const r = S.col.payRuns.find(x => x.id === p.id); S.draft = r ? { ...clone(r), _id: r.id } : null; },
   render() {
-    const d = S.draft; if (!d) return `<div class="card"><div class="empty">المسير غير موجود.</div></div>`; const ed = d.status === "draft" && canPay("run"); const it = payItems();
+    const d = S.draft; if (!d) return `<div class="card"><div class="empty">المسير غير موجود.</div></div>`; const ed = d.status === "draft" && canPay("run") && d.wf?.status !== "pending"; const wfp = wfOn("PAY") && d.status === "draft"; const it = payItems();
     const vE = it.filter(i => i.kind === "earn" && i.nature === "var"), vD = it.filter(i => i.kind === "ded"); const fixed = it.filter(i => i.kind === "earn" && i.nature === "fixed");
     const ls = d.status === "draft" ? d.lines.map(l => payCalc(l, d.ym, d._id)) : d.lines; const f = (S.f.payRun ||= { q: "" }); const q = (f.q || "").trim().toLowerCase();
     const T = k => fmt(payTot(ls, k)); const P = payYear(d.ym.slice(0, 4));
@@ -3777,9 +3798,9 @@ V.payRun = {
           <td><div class="acts"><button class="btn sm" data-act="paySlip" data-i="${k}" title="قسيمة الراتب">${ico("print")}</button>${ed ? `<button class="btn sm dng" data-act="payLineDel" data-i="${k}" title="حذف من المسير">×</button>` : ""}</div></td></tr>`; }).join("")}
         <tr class="tot"><td>الإجمالي</td><td colspan="2"></td><td class="n">${fmt(sumBy(ls, l => sumBy(fixed, i => l.earn?.[i.code] || 0)))}</td>${vE.map(i => `<td class="n">${fmt(sumBy(ls, l => l.earn?.[i.code] || 0))}</td>`).join("")}<td class="n">${T("abs")}</td><td class="n">${T("gross")}</td><td class="n">${T("insEmp")}</td><td class="n">${T("tax")}</td><td class="n">${T("martyrs")}</td><td class="n">${T("loan")}</td>${vD.map(i => `<td class="n">${fmt(sumBy(ls, l => l.ded?.[i.code] || 0))}</td>`).join("")}<td class="n">${T("net")}</td><td class="n">${T("insEr")}</td><td></td></tr></tbody></table></div>
       ${ls.some(l => l.net < 0) ? `<div class="err">يوجد موظف صافي راتبه بالسالب؛ راجع الخصومات أو أقساط السلف.</div>` : ""}
-      ${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}
+      ${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}${wfp ? wfDocNote(d.wf, "PAY") : ""}
       <div class="bar" style="margin-top:12px">
-        ${ed ? `<button class="btn" data-act="runSave">حفظ</button><button class="btn" data-act="runAddEmp">+ موظف للمسير</button><button class="btn pri" data-act="runApprove">اعتماد المسير</button><button class="btn dng" data-act="runDel" style="margin-inline-start:auto">حذف المسير</button>` : ""}
+        ${ed ? `<button class="btn" data-act="runSave">حفظ</button><button class="btn" data-act="runAddEmp">+ موظف للمسير</button>${!wfp || d.wf?.status === "approved" ? `<button class="btn pri" data-act="runApprove">اعتماد المسير</button>` : (!d.wf || d.wf.status === "rejected") ? `<button class="btn acc" data-act="runWfSend">حفظ وإرسال للاعتماد</button>` : ""}<button class="btn dng" data-act="runDel" style="margin-inline-start:auto">حذف المسير</button>` : ""}
         ${d.status === "approved" && canPay("post") ? `<button class="btn" data-act="runSim">محاكاة القيد</button><button class="btn pri" data-act="runPost">ترحيل قيد الرواتب</button>` : ""}${d.status === "approved" && canPay("run") ? `<button class="btn" data-act="runReopen">إلغاء الاعتماد</button>` : ""}
         ${d.status === "posted" && canPay("post") ? `${!d.pvId ? `<button class="btn acc" data-act="runPv">صرف الرواتب (سند صرف)</button>` : ""}<button class="btn" data-act="runUnpost">إلغاء الترحيل</button>` : ""}
         ${d.status !== "draft" ? `<button class="btn" data-act="runBank">${ico("xls")}ملف التحويل للبنك</button><button class="btn" data-act="paySlips">${ico("print")}قسائم الرواتب</button>` : ""}<button class="btn" data-act="runPrint">${ico("print")}كشف المسير</button></div></div>`;
@@ -3793,7 +3814,7 @@ ACT.runAddEmp = () => { const d = S.draft; const ids = new Set(d.lines.map(l => 
   openModal({ title: "إضافة موظف للمسير", d: { emp: "" }, saveLabel: "إضافة", body() { return `<label class="fld"><span>الموظف</span><select data-scope="md" data-bind="d.emp">${opt(L.map(e => [e.id, empLabel(e) + ((e.status || "active") !== "active" ? " (" + EMP_ST[e.status] + ")" : "")]), this.d.emp, "— اختر —")}</select></label>`; },
     save() { const e = empOf(this.d.emp); if (!e) fail("اختر الموظف"); d.lines.push({ emp: e.id, days: empDays(e, d.ym) || 30, absDays: 0, v: {} }); setTimeout(render, 0); }, okMsg: "أضيف — احفظ المسير" }); };
 async function runStore(st, extra = {}) { const d = S.draft; const lines = st === "draft" ? d.lines.map(l => ({ emp: l.emp, days: num(l.days), absDays: num(l.absDays), v: Object.fromEntries(Object.entries(l.v || {}).filter(([, x]) => x !== "" && x != null).map(([k, x]) => [k, num(x)])), ...(l.loanSkip ? { loanSkip: true } : {}) })) : d.lines.map(l => payCalc(l, d.ym, d._id));
-  const doc = { ym: d.ym, status: st, lines, ...extra, ...stamp() }; for (const k of ["entryId", "entryNo", "pvId", "pvNo", "approvedBy", "approvedAt"]) if (doc[k] === undefined && d[k] !== undefined) doc[k] = d[k];
+  const doc = { ym: d.ym, status: st, lines, ...extra, ...stamp() }; if (st !== "draft" && d.wf) doc.wf = d.wf; for (const k of ["entryId", "entryNo", "pvId", "pvNo", "approvedBy", "approvedAt"]) if (doc[k] === undefined && d[k] !== undefined) doc[k] = d[k];
   await put("payRuns", d._id, doc); }
 ACT.runSave = async () => { const d = S.draft; d._err = ""; try { await runStore("draft"); toast("تم حفظ المسير"); go("payRun", { id: d._id }); return; } catch (e) { d._err = e.message; } render(); };
 ACT.runApprove = async () => { const d = S.draft; d._err = ""; try { const ls = d.lines.map(l => payCalc(l, d.ym, d._id)); if (!ls.length) fail("المسير فارغ");
@@ -4186,6 +4207,179 @@ ACT.hrTypeEdit = el => { const T = clone(payCfg().docTypes?.length ? payCfg().do
     async save() { const d = this.d; d.code = (d.code || "").trim().toUpperCase(); if (!/^[A-Z0-9_]{1,12}$/.test(d.code)) fail("الكود حروف إنجليزية وأرقام"); if (!(d.name || "").trim()) fail("أدخل الاسم"); if (T.some((t, i) => i !== k && t.code === d.code)) fail("الكود مستخدم");
       if (k >= 0) T[k] = d; else T.push(d); await payCfgSave({ docTypes: T }); } }); };
 
+/* ======================================================================
+   WORKFLOW (approval cycles) · INBOX · EMPLOYEE SELF-SERVICE PAGE
+   Requests are created and moved only by database functions (wf_submit / wf_act): the client cannot approve,
+   skip a step or post a document that still needs approval. Each request is visible only to its participants.
+   ====================================================================== */
+const WF_TYPES = { LEAVE: "طلب إجازة", LOAN: "طلب سلفة", LOANPAY: "صرف سلفة", JV: "قيد يومية", PV: "سند صرف", RV: "سند قبض", PI: "فاتورة مشتريات", SI: "فاتورة مبيعات", PO: "أمر شراء (تعميد)", PAY: "مسير رواتب" };
+const WF_CFG_TYPES = ["LEAVE", "LOAN", "JV", "PV", "RV", "PI", "SI", "PO", "PAY"];
+const WF_EFFECT = { LEAVE: "تُسجَّل الإجازة تلقائياً في رصيد الموظف، والإجازة بدون أجر تُخصم من راتب الشهر", LOAN: "تُنشأ السلفة بجدول أقساطها تبدأ الشهر التالي، ومهمة «صرف سلفة» لمن تحددهم لإعداد سند الصرف",
+  JV: "يبقى القيد مسودة معتمدة ويرحّله صاحبه", PV: "يبقى السند مسودة معتمدة ويرحّله صاحبه", RV: "يبقى السند مسودة معتمدة ويرحّله صاحبه", PI: "تبقى الفاتورة مسودة معتمدة ويرحّلها صاحبها", SI: "تبقى الفاتورة مسودة معتمدة ويرحّلها صاحبها",
+  PO: "يُفتح زر «حفظ واعتماد» لأمر الشراء", PAY: "يُفتح زر «اعتماد المسير» ثم ترحيل القيد" };
+const WF_ST = { pending: "بانتظار الاعتماد", approved: "معتمد", rejected: "مرفوض", cancelled: "ملغي" };
+const WF_ACT = { submit: "قدّم الطلب", approve: "وافق", reject: "رفض", forward: "حوّل الاعتماد", comment: "علّق", cancel: "ألغى الطلب" };
+const wfPill = s => `<span class="pill ${s === "approved" ? "ok" : s === "rejected" ? "bad" : s === "pending" ? "warn" : ""}">${esc(WF_ST[s] || s || "")}</span>`;
+const wfCfgDoc = () => S.col.wfCfg?.find(x => x.id === "main") || {};
+const wfOn = k => !!wfCfgDoc().types?.[k]?.on;
+const myId = () => S.profile?.id || "";
+const wfName = id => (S.wfUsers || []).find(u => u.id === id)?.name || (id === myId() ? S.profile?.name : "") || "مستخدم";
+const wfMine = () => (S.col.wfReqs || []).filter(r => r.status === "pending" && (r.cur || []).includes(myId()));
+const isStaffC = () => !!S.profile && (S.profile.is_admin || (S.profile.perms || []).some(p => !/^(self|workflow)(\.|$)/.test(p)));
+const myEmp = () => S.col.payEmp.find(e => e.userId === myId() && (e.status || "active") !== "ended");
+async function wfLoadUsers() { try { const { data } = await S.sb.rpc("wf_users"); S.wfUsers = (data || []).map(u => ({ id: u.id, name: u.name })); } catch { S.wfUsers = []; } }
+async function refetch(col, id) { if (!col || !id) return; const { data } = await S.sb.from("docs").select("col,id,data").eq("col", col).eq("id", id).maybeSingle(); if (data) applyLocal(col, id, data.data); }
+async function wfRpc(fn, args) { const { data, error } = await S.sb.rpc(fn, args); if (error) throw sbErr(error); return data; }
+const wfDocLink = r => (r.col === "entries" ? { v: (S.col.entries.find(e => e.id === r.ref)?.kind || r.type).toLowerCase(), id: r.ref } : r.col === "pos" ? { v: "po", id: r.ref } : r.col === "payRuns" ? { v: "payRun", id: r.ref } : null);
+
+/* ---------------- send a document for approval ---------------- */
+ACT.wfSend = el => { const type = el.dataset.type, id = el.dataset.id; closeModal();
+  openModal({ title: "إرسال للاعتماد – " + (WF_TYPES[type] || ""), d: { note: "" }, saveLabel: "إرسال",
+    body() { const st = wfCfgDoc().types?.[type]?.steps || []; return `<div class="info">سيمر المستند على: ${st.map(s => `<b>${esc(s.name || "اعتماد")}</b>`).join(" ← ") || "—"}. ${esc(WF_EFFECT[type] || "")}. لا يمكن تعديل المستند أثناء الاعتماد.</div>
+      <label class="fld"><span>ملاحظة للمعتمدين (اختياري)</span><textarea data-scope="md" data-bind="d.note">${esc(this.d.note)}</textarea></label>`; },
+    async save() { let payload = { note: this.d.note || "" };
+      if (type === "PAY") { const r = S.col.payRuns.find(x => x.id === id); const ls = (r.lines || []).map(l => payCalc(l, r.ym, r.id)); payload = { ...payload, amount: payTot(ls, "net"), gross: payTot(ls, "gross"), count: ls.length, ins: payRound(payTot(ls, "insEmp") + payTot(ls, "insEr")), tax: payTot(ls, "tax"), ym: r.ym }; }
+      const rid = await wfRpc("wf_submit", { p_type: type, p_ref: id, p_payload: payload }); await refetch("wfReqs", rid); await refetch(type === "PO" ? "pos" : type === "PAY" ? "payRuns" : "entries", id);
+      setTimeout(() => { if (S.view === "po" || S.view === "payRun") go(S.view, { id }); else render(); }, 0); }, okMsg: "أُرسل المستند للاعتماد" }); };
+/* status line shown on a document that is under a workflow */
+function wfDocNote(wf, type) { if (!wfOn(type) && !wf) return "";
+  if (!wf) return `<div class="info">هذا النوع يمر بدورة اعتماد: احفظه كمسودة ثم «إرسال للاعتماد»؛ ${esc(WF_EFFECT[type] || "")}.</div>`;
+  const r = (S.col.wfReqs || []).find(x => x.id === wf.req); const link = r ? ` <a href="#" data-act="wfOpen" data-id="${r.id}">عرض الطلب</a>` : "";
+  if (wf.status === "pending") return `<div class="warnbox">بانتظار الاعتماد${r ? ` – الخطوة الحالية: ${esc(r.steps?.[r.step]?.name || "")} (${(r.cur || []).map(wfName).map(esc).join("، ")})` : ""}. لا يمكن تعديل المستند حتى ينتهي الاعتماد أو يُلغى الطلب.${link}</div>`;
+  if (wf.status === "approved") return `<div class="okbox">تم الاعتماد${wf.byName ? " – آخر معتمد: " + esc(wf.byName) : ""}. أي تعديل في الحسابات أو المبالغ أو التاريخ بعد الاعتماد يلغيه ويتطلب إرساله مرة أخرى.${link}</div>`;
+  if (wf.status === "rejected") return `<div class="err">مرفوض${wf.byName ? " من " + esc(wf.byName) : ""}: ${esc(wf.note || "")}. عدّل المستند ثم أرسله للاعتماد مرة أخرى.${link}</div>`;
+  return ""; }
+
+/* ---------------- inbox ---------------- */
+V.inbox = {
+  render() {
+    const f = (S.f.inbox ||= { tab: "mine", type: "", st: "", q: "" }); const me = myId(); const q = (f.q || "").trim().toLowerCase(); const all = (S.col.wfReqs || []);
+    const tabs = [["mine", `بانتظار اعتمادي (${wfMine().length})`], ["sent", "طلباتي"], ["part", "شاركت فيها"], ...(can("workflow.all") ? [["all", "كل الطلبات"]] : [])];
+    let L = f.tab === "mine" ? wfMine() : f.tab === "sent" ? all.filter(r => r.by === me) : f.tab === "part" ? all.filter(r => r.by !== me && (r.parts || []).includes(me) && !(r.status === "pending" && (r.cur || []).includes(me))) : all;
+    L = L.filter(r => (!f.type || r.type === f.type) && (!f.st || r.status === f.st) && (!q || `${r.title} ${r.byName} ${r.empName || ""} ${r.snap?.no || ""} ${r.snap?.party || ""} ${r.snap?.supplier || ""}`.toLowerCase().includes(q))).sort((a, b) => String(b.updatedAt || b.at).localeCompare(String(a.updatedAt || a.at)));
+    const cnt = {}; for (const r of wfMine()) cnt[r.type] = (cnt[r.type] || 0) + 1;
+    return `<div class="card"><div class="bar"><div class="seg">${tabs.map(([k, l]) => `<button class="btn sm ${f.tab === k ? "pri" : ""}" data-act="wfTab" data-t="${k}">${esc(l)}</button>`).join("")}</div>
+      <label class="fld"><span>النوع</span><select data-scope="f" data-bind="type" data-re>${opt(Object.entries(WF_TYPES).map(([k, l]) => [k, l + (cnt[k] ? ` (${cnt[k]})` : "")]), f.type, "الكل")}</select></label>
+      ${f.tab !== "mine" ? `<label class="fld"><span>الحالة</span><select data-scope="f" data-bind="st" data-re>${opt(Object.entries(WF_ST), f.st, "الكل")}</select></label>` : ""}
+      <label class="fld" style="min-width:200px"><span>بحث</span><input data-scope="f" data-bind="q" data-re value="${esc(f.q)}" placeholder="رقم المستند أو الاسم"></label><div class="sp"></div>${repTools()}</div>
+      ${Object.keys(cnt).length && f.tab === "mine" ? `<div class="bar" style="gap:6px">${Object.entries(cnt).map(([k, n]) => `<button class="btn sm ${f.type === k ? "pri" : ""}" data-act="wfType" data-t="${f.type === k ? "" : k}">${esc(WF_TYPES[k])} <b>${n}</b></button>`).join("")}</div>` : ""}
+      ${L.length ? `<div class="tbl-wrap"><table><thead><tr><th>النوع</th><th>الطلب / المستند</th><th>مقدم الطلب</th><th>التاريخ</th><th class="n">المبلغ / الأيام</th><th>الخطوة الحالية</th><th>عند</th><th>الحالة</th><th></th></tr></thead><tbody>
+        ${L.map(r => `<tr class="clickable" data-act="wfOpen" data-id="${r.id}"><td>${esc(WF_TYPES[r.type] || r.type)}</td><td><b>${esc(r.title || "")}</b>${r.empName ? ` – ${esc(r.empName)}` : ""}${r.snap?.party || r.snap?.supplier ? `<div class="muted" style="font-size:12px">${esc(r.snap.party || r.snap.supplier)}</div>` : ""}${r.type === "LEAVE" ? `<div class="muted" style="font-size:12px">${esc(LEAVE_T[r.payload?.type]?.[0] || "")} ${esc(r.payload?.from || "")} ← ${esc(r.payload?.to || "")}</div>` : ""}</td>
+          <td>${esc(r.byName || "")}</td><td class="n">${esc(String(r.at || "").slice(0, 10))}</td><td class="n">${r.type === "LEAVE" ? num(r.amount) + " يوم" : fmt(num(r.amount))}</td><td style="font-size:12px">${r.status === "pending" ? `${esc(r.steps?.[r.step]?.name || "")} <span class="muted">(${num(r.step) + 1}/${(r.steps || []).length})</span>` : "-"}</td>
+          <td style="font-size:12px">${(r.cur || []).map(wfName).map(esc).join("، ") || "-"}</td><td>${wfPill(r.status)}</td><td><button class="btn sm" data-act="wfOpen" data-id="${r.id}">فتح</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty">${f.tab === "mine" ? "لا توجد طلبات بانتظار اعتمادك." : "لا توجد طلبات."}</div>`}</div>`;
+  }
+};
+ACT.wfTab = el => { S.f.inbox.tab = el.dataset.t; S.f.inbox.st = ""; render(); };
+ACT.wfType = el => { S.f.inbox.type = el.dataset.t; render(); };
+function wfDetails(r) { const p = r.payload || {}, s = r.snap || {};
+  if (r.type === "LEAVE") return `<div class="acc-head"><div><span>الموظف</span><b>${esc(r.empName || "")}</b></div><div><span>نوع الإجازة</span><b>${esc(LEAVE_T[p.type]?.[0] || "")}</b></div><div><span>من</span><b class="ltr">${esc(p.from)}</b></div><div><span>إلى</span><b class="ltr">${esc(p.to)}</b></div><div><span>أيام العمل</span><b>${num(p.days)}</b></div>${p.bal != null ? `<div class="grow"><span>رصيده السنوي وقت الطلب</span><b>${num(p.bal).toFixed(2)} يوم</b></div>` : ""}</div>${p.note ? `<div class="info">${esc(p.note)}</div>` : ""}${LEAVE_T[p.type] && !LEAVE_T[p.type][2] ? `<div class="warnbox">إجازة بدون أجر: تُخصم من راتب الشهر.</div>` : ""}${p.type && LEAVE_T[p.type]?.[1] && p.bal != null && num(p.days) > num(p.bal) ? `<div class="warnbox">الأيام المطلوبة أكبر من رصيده.</div>` : ""}`;
+  if (r.type === "LOAN" || r.type === "LOANPAY") return `<div class="acc-head"><div><span>الموظف</span><b>${esc(r.empName || "")}</b></div><div><span>المبلغ</span><b>${fmt(num(p.amount))}</b></div><div><span>عدد الأقساط</span><b>${num(p.n)}</b></div><div><span>القسط الشهري</span><b>${fmt(payRound(num(p.amount) / Math.max(1, num(p.n))))}</b></div>${p.open != null ? `<div class="grow"><span>سلف قائمة عليه وقت الطلب</span><b>${fmt(num(p.open))}</b></div>` : ""}</div>${p.note ? `<div class="info">${esc(p.note)}</div>` : ""}
+    ${r.type === "LOANPAY" ? `<div class="info">تمت الموافقة على السلفة. أعدّ سند الصرف (مدين حساب الموظف) ثم اضغط «تم الصرف».${S.col.payLoans.some(L => L.id === r.ref) && can("vouchers") ? ` <a href="#" data-act="wfLoanPv" data-id="${r.ref}">إعداد سند الصرف الآن</a>` : ""}</div>` : ""}`;
+  if (r.type === "PAY") return `<div class="acc-head"><div><span>الشهر</span><b>${esc(ymName(p.ym || ""))}</b></div><div><span>عدد الموظفين</span><b>${num(p.count)}</b></div><div><span>إجمالي الاستحقاقات</span><b>${fmt(num(p.gross))}</b></div><div><span>التأمينات</span><b>${fmt(num(p.ins))}</b></div><div><span>كسب العمل</span><b>${fmt(num(p.tax))}</b></div><div class="grow"><span>صافي الرواتب</span><b>${fmt(num(p.amount))}</b></div></div>${p.note ? `<div class="info">${esc(p.note)}</div>` : ""}`;
+  if (r.col === "pos") return `<div class="acc-head"><div><span>رقم الأمر</span><b>${esc(s.no || "")}</b></div><div><span>التاريخ</span><b>${esc(s.date || "")}</b></div><div class="grow"><span>المورد</span><b>${esc(s.supplier || "")}</b></div><div><span>الإجمالي</span><b>${fmt(num(s.total))} ${esc(s.cur || "")}</b></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>البند</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">الإجمالي</th></tr></thead><tbody>${(s.lines || []).map(l => `<tr><td>${esc(l.desc)}</td><td class="n">${num(l.qty)} ${esc(l.unit || "")}</td><td class="n">${fmt(num(l.price))}</td><td class="n">${fmt(r2(num(l.qty) * num(l.price)))}</td></tr>`).join("")}</tbody></table></div>${s.terms ? `<div class="muted">${esc(s.terms)}</div>` : ""}${p.note ? `<div class="info">${esc(p.note)}</div>` : ""}`;
+  if (r.col === "entries") return `<div class="acc-head"><div><span>الرقم</span><b>${esc(s.no || "")}</b></div><div><span>التاريخ</span><b>${esc(s.date || "")}</b></div>${s.party ? `<div class="grow"><span>الطرف</span><b>${esc(s.party)}</b></div>` : ""}<div><span>الإجمالي</span><b>${fmt(num(r.amount))}</b></div></div>${s.desc ? `<div class="muted" style="margin:6px 0">${esc(s.desc)}</div>` : ""}
+    <div class="tbl-wrap"><table><thead><tr><th>الحساب</th><th>مركز التكلفة</th><th>البيان</th><th class="n">مدين</th><th class="n">دائن</th></tr></thead><tbody>${(s.lines || []).map(l => `<tr><td><span class="code">${esc(l.code || "")}</span> ${esc(l.name || "")}</td><td style="font-size:12px">${esc(l.cc || "")}</td><td style="font-size:12px">${esc(l.desc || "")}</td><td class="n">${num(l.debit) ? fmt(num(l.debit)) : ""}</td><td class="n">${num(l.credit) ? fmt(num(l.credit)) : ""}</td></tr>`).join("")}</tbody></table></div>${p.note ? `<div class="info">${esc(p.note)}</div>` : ""}`;
+  return ""; }
+ACT.wfOpen = (el, ev) => { ev?.preventDefault?.(); const id = el.dataset.id; const back = S.md && !S.md.wfReq ? null : null;
+  openModal({ title: "طلب اعتماد", wide: true, noSave: true, _live: true, wfReq: id, d: { note: "", to: "" },
+    body() { const r = (S.col.wfReqs || []).find(x => x.id === id); if (!r) return `<div class="empty">الطلب غير موجود أو ليست لديك صلاحية عليه.</div>`; const me = myId(); const mine = r.status === "pending" && (r.cur || []).includes(me); const d = this.d; const lk = wfDocLink(r);
+      return `<div class="bar"><span class="pill acc" style="font-size:.95em">${esc(WF_TYPES[r.type] || r.type)}</span><b>${esc(r.title || "")}</b>${wfPill(r.status)}<div class="sp"></div><span class="muted">قدّمه ${esc(r.byName || "")} في ${esc(String(r.at || "").slice(0, 16).replace("T", " "))}</span>${lk && isStaffC() ? `<button class="btn sm" data-act="wfGoDoc" data-v="${lk.v}" data-id="${lk.id}">فتح المستند</button>` : ""}</div>
+        ${wfDetails(r)}
+        <h3>مراحل الاعتماد</h3><div class="wf-steps">${(r.steps || []).map((s, i) => { const dn = s.done; const st = dn ? (dn.act === "reject" ? "bad" : "ok") : r.status === "pending" && i === r.step ? "cur" : ""; return `<div class="wf-step ${st}"><b>${i + 1}. ${esc(s.name)}</b><div>${(i === r.step && r.status === "pending" ? r.cur : s.users || []).map(wfName).map(esc).join("، ")}</div>${dn ? `<small>${dn.act === "reject" ? "رفض" : "وافق"}: ${esc(dn.byName || "")}${dn.onBehalfName ? ` بالنيابة عن ${esc(dn.onBehalfName)}` : ""} – ${esc(String(dn.at || "").slice(0, 16).replace("T", " "))}</small>` : i === r.step && r.status === "pending" ? "<small>بانتظار الاعتماد</small>" : ""}</div>`; }).join("")}</div>
+        <h3>المشاركون</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${(r.parts || []).map(u => `<span class="pill">${esc(wfName(u))}${u === r.by ? " (مقدم الطلب)" : ""}</span>`).join("")}</div>
+        <h3>السجل والتعليقات</h3><div class="wf-hist">${(r.hist || []).map(h => `<div class="wf-h ${h.act}"><div><b>${esc(h.byName || "")}</b> ${esc(WF_ACT[h.act] || h.act)}${h.toName ? ` إلى <b>${esc(h.toName)}</b>` : ""}${h.onBehalfName ? ` (بالنيابة عن ${esc(h.onBehalfName)})` : ""} <span class="muted">${esc(String(h.at || "").slice(0, 16).replace("T", " "))}</span></div>${h.note ? `<p>${esc(h.note)}</p>` : ""}</div>`).join("")}</div>
+        <label class="fld" style="margin-top:10px"><span>${mine ? "ملاحظة / سبب الرفض / تعليق" : "تعليق"}</span><textarea data-scope="md" data-bind="d.note" rows="2">${esc(d.note)}</textarea></label>
+        ${mine ? `<div class="grid" style="margin-top:6px"><label class="fld s2"><span>تحويل الاعتماد إلى (يعتمد بالنيابة عنك)</span><select data-scope="md" data-bind="d.to">${opt((S.wfUsers || []).filter(u => u.id !== me && u.id !== r.by && !(r.cur || []).includes(u.id)).map(u => [u.id, u.name]), d.to, "— اختر مستخدماً —")}</select></label></div>` : ""}
+        ${d._err ? `<div class="err">${esc(d._err)}</div>` : ""}`; },
+    extra() { const r = (S.col.wfReqs || []).find(x => x.id === id); if (!r) return ""; const me = myId(); const mine = r.status === "pending" && (r.cur || []).includes(me);
+      return `${mine ? `<button class="btn pri" data-act="wfDo" data-a="approve">${r.type === "LOANPAY" ? "تم الصرف" : "موافقة"}</button>${r.type !== "LOANPAY" ? `<button class="btn dng" data-act="wfDo" data-a="reject">رفض</button>` : ""}<button class="btn" data-act="wfDo" data-a="forward">تحويل</button>` : ""}
+        <button class="btn" data-act="wfDo" data-a="comment">إضافة تعليق</button>${r.status === "pending" && r.by === me ? `<button class="btn dng" data-act="wfDo" data-a="cancel">إلغاء الطلب</button>` : ""}`; } }); };
+ACT.wfGoDoc = el => { closeModal(); go(el.dataset.v, { id: el.dataset.id }); };
+ACT.wfLoanPv = (el, ev) => { ev?.preventDefault?.(); ACT.loanPv(el); };
+ACT.wfDo = async el => { const m = S.md; if (!m?.wfReq) return; const a = el.dataset.a; const d = m.d; d._err = "";
+  try { if ((a === "reject" || a === "comment") && !(d.note || "").trim()) fail(a === "reject" ? "اكتب سبب الرفض" : "اكتب التعليق"); if (a === "forward" && !d.to) fail("اختر المستخدم الذي تحوّل إليه الاعتماد");
+    if (a === "cancel" && !d._c) { d._c = true; fail("اضغط «إلغاء الطلب» مرة أخرى للتأكيد"); }
+    el.disabled = true; const r = await wfRpc("wf_act", { p_id: m.wfReq, p_act: a, p_note: d.note || "", p_to: a === "forward" ? d.to : null });
+    applyLocal("wfReqs", m.wfReq, r); if (r.col) await refetch(r.col, r.ref); if (r.result) await refetch(r.result.col, r.result.id);
+    toast({ approve: r.status === "approved" ? "تم الاعتماد النهائي" : "تمت الموافقة وانتقل الطلب للخطوة التالية", reject: "تم رفض الطلب", forward: "تم تحويل الاعتماد", comment: "أُضيف التعليق", cancel: "أُلغي الطلب" }[a]);
+    d.note = ""; d.to = ""; if (a !== "comment") { closeModal(); } } catch (e) { d._err = e.message; }
+  if (S.md) renderModal(); render(); };
+
+/* ---------------- employee self-service page ---------------- */
+V.ess = {
+  perm: "self",
+  init() { S.essPaid = S.essPaid || {}; wfRpc("ess_loan_paid", {}).then(x => { S.essPaid = x || {}; if (S.view === "ess") render(); }).catch(() => {}); },
+  render() {
+    const e = myEmp(); if (!e) return `<div class="card"><div class="empty">حسابك غير مربوط بملف موظف بعد. تواصل مع الموارد البشرية لربط حساب المستخدم بملفك في «ملفات الموظفين».</div></div>`;
+    const t = todayStr(); const b = e.hire ? leaveBal(e, t) : null; const y = t.slice(0, 4); const mine = S.col.payLeaves.filter(l => l.emp === e.id).sort((a, x) => (x.from || "").localeCompare(a.from || ""));
+    const casual = mine.filter(l => l.type === "casual" && l.status !== "cancelled" && (l.from || "").startsWith(y)).reduce((s, l) => s + leaveDays(l.from, l.to), 0);
+    const paidOf = L => num(S.essPaid?.[L.id] ?? (can("payroll") ? loanPaid(L) : 0)); const loans = S.col.payLoans.filter(L => L.emp === e.id).map(L => ({ ...L, paid: paidOf(L), rem: payRound(num(L.amount) - paidOf(L)) }));
+    const reqs = (S.col.wfReqs || []).filter(r => r.emp === e.id && ["LEAVE", "LOAN"].includes(r.type)).sort((a, x) => String(x.at).localeCompare(String(a.at)));
+    const pend = reqs.filter(r => r.status === "pending" && r.type === "LEAVE").reduce((s, r) => s + (LEAVE_T[r.payload?.type]?.[1] ? num(r.payload?.days) : 0), 0);
+    const upc = mine.filter(l => l.status !== "cancelled" && LEAVE_T[l.type]?.[1] && l.to > t).reduce((s, l) => s + leaveDays(l.from > t ? l.from : fromDayN(dayN(t) + 1), l.to), 0);
+    return `<div class="card"><div class="acc-head"><div class="grow"><span>الموظف</span><b>${esc(e.name)}</b><small>${esc(e.job || "")}</small></div><div><span>الرقم الوظيفي</span><b class="ltr">${esc(e.empNo || "")}</b></div><div><span>الإدارة</span><b>${esc(ccOf(e.cc)?.name || "")}</b></div><div><span>تاريخ التعيين</span><b class="ltr">${esc(e.hire || "")}</b></div><div><span>المدير المباشر</span><b>${e.managerUser ? esc(wfName(e.managerUser)) : "—"}</b></div></div>
+      <div class="bar" style="margin-top:12px">${wfOn("LEAVE") ? `<button class="btn pri" data-act="essLeave">+ طلب إجازة</button>` : ""}${wfOn("LOAN") ? `<button class="btn acc" data-act="essLoan">+ طلب سلفة</button>` : ""}${!wfOn("LEAVE") && !wfOn("LOAN") ? `<span class="muted">طلبات الإجازات والسلف غير مفعّلة بعد.</span>` : ""}</div></div>
+    <div class="kpis"><div class="kpi"><span>رصيد الإجازات السنوية</span><b>${b ? b.bal.toFixed(2) : "-"}</b><small>يوم${upc ? ` · بعد الإجازات المعتمدة القادمة: ${(b.bal - upc).toFixed(2)}` : ""}${pend ? ` · ${pend} يوم في طلبات قيد الاعتماد` : ""}</small></div><div class="kpi"><span>الاستحقاق السنوي</span><b>${b ? b.ent : "-"}</b><small>يوم</small></div><div class="kpi"><span>المستخدم</span><b>${b ? b.taken : "-"}</b><small>يوم</small></div><div class="kpi"><span>العارضة هذا العام</span><b>${casual} / 7</b></div><div class="kpi"><span>المتبقي من السلف</span><b>${fmt(sumBy(loans.filter(L => L.status !== "stopped"), L => Math.max(0, L.rem)))}</b></div></div>
+    <div class="card"><h2>طلباتي</h2>${reqs.length ? `<div class="tbl-wrap"><table><thead><tr><th>الطلب</th><th>التفاصيل</th><th>التاريخ</th><th>الخطوة الحالية</th><th>الحالة</th><th></th></tr></thead><tbody>${reqs.map(r => `<tr><td>${esc(WF_TYPES[r.type])}</td><td style="font-size:12px">${r.type === "LEAVE" ? `${esc(LEAVE_T[r.payload?.type]?.[0] || "")}: ${esc(r.payload?.from)} ← ${esc(r.payload?.to)} (${num(r.payload?.days)} يوم)` : `${fmt(num(r.payload?.amount))} على ${num(r.payload?.n)} قسط`}</td><td class="n">${esc(String(r.at).slice(0, 10))}</td><td style="font-size:12px">${r.status === "pending" ? `${esc(r.steps?.[r.step]?.name || "")} – ${(r.cur || []).map(wfName).map(esc).join("، ")}` : r.status === "rejected" ? esc((r.hist || []).filter(h => h.act === "reject").pop()?.note || "") : "-"}</td><td>${wfPill(r.status)}</td><td><button class="btn sm" data-act="wfOpen" data-id="${r.id}">فتح</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">لا توجد طلبات.</div>`}</div>
+    <div class="card"><h2>إجازاتي</h2>${mine.length ? `<div class="tbl-wrap"><table><thead><tr><th>النوع</th><th>من</th><th>إلى</th><th class="n">الأيام</th><th>من الرصيد</th></tr></thead><tbody>${mine.map(l => `<tr class="${l.status === "cancelled" ? "muted" : ""}"><td>${esc(LEAVE_T[l.type]?.[0] || "")}</td><td class="n">${esc(l.from)}</td><td class="n">${esc(l.to)}</td><td class="n">${leaveDays(l.from, l.to)}</td><td>${LEAVE_T[l.type]?.[1] ? "نعم" : "لا"}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">لا توجد إجازات مسجلة.</div>`}</div>
+    <div class="card"><h2>سلفي</h2>${loans.length ? `<div class="tbl-wrap"><table><thead><tr><th>النوع</th><th>التاريخ</th><th class="n">المبلغ</th><th class="n">القسط</th><th>بداية الخصم</th><th class="n">المسدد</th><th class="n">المتبقي</th></tr></thead><tbody>${loans.map(L => `<tr><td>${esc(L.type)}</td><td class="n">${esc(L.date)}</td><td class="n">${fmt(L.amount)}</td><td class="n">${fmt(L.inst)}</td><td class="n">${esc(L.start)}</td><td class="n">${fmt(L.paid)}</td><td class="n"><b>${fmt(L.rem)}</b></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">لا توجد سلف.</div>`}</div>`;
+  }
+};
+ACT.essLeave = () => { const e = myEmp(); if (!e) return; const t = todayStr();
+  openModal({ title: "طلب إجازة", d: { type: "annual", from: t, to: t, note: "" }, saveLabel: "إرسال الطلب",
+    body() { const d = this.d; const n = leaveDays(d.from, d.to); const b = e.hire ? leaveBal(e, d.from || t) : null; const ty = LEAVE_T[d.type] || [];
+      const pend = (S.col.wfReqs || []).filter(r => r.emp === e.id && r.type === "LEAVE" && r.status === "pending" && LEAVE_T[r.payload?.type]?.[1]).reduce((s, r) => s + num(r.payload?.days), 0);
+      return `<div class="grid"><label class="fld s2"><span>نوع الإجازة</span><select data-scope="md" data-bind="d.type" data-re>${opt(Object.entries(LEAVE_T).map(([k, v]) => [k, v[0]]), d.type)}</select></label>
+        <label class="fld"><span>من</span><input type="date" min="${t}" data-scope="md" data-bind="d.from" data-re value="${esc(d.from)}"></label><label class="fld"><span>إلى</span><input type="date" min="${esc(d.from || t)}" data-scope="md" data-bind="d.to" data-re value="${esc(d.to)}"></label>
+        <label class="fld wide"><span>ملاحظات / السبب</span><input data-scope="md" data-bind="d.note" value="${esc(d.note)}"></label></div>
+        <div class="acc-head" style="margin-top:10px"><div><span>أيام العمل المطلوبة</span><b>${n}</b></div>${b && ty[1] ? `<div><span>رصيدك</span><b>${b.bal.toFixed(2)}</b></div>${pend ? `<div><span>في طلبات قيد الاعتماد</span><b>${pend}</b></div>` : ""}<div class="grow"><span>الرصيد بعد الطلب</span><b class="${b.bal - pend - n < 0 ? "neg" : ""}">${(b.bal - pend - n).toFixed(2)}</b></div>` : `<div class="grow"><span>الرصيد</span><b>${ty[2] === false ? "لا يتأثر – تُخصم من الراتب" : "لا يتأثر"}</b></div>`}</div>
+        <div class="muted" style="font-size:12px;margin-top:6px">لا تُقبل الطلبات بتاريخ سابق. تُحسب أيام العمل فقط (دون الراحة الأسبوعية والعطلات الرسمية). ${d.type === "casual" ? "العارضة: يومان كحد أقصى في المرة و7 أيام في السنة." : ""}</div>`; },
+    async save() { const d = this.d; const n = leaveDays(d.from, d.to); if (!d.from || !d.to || d.to < d.from) fail("راجع تاريخ البداية والنهاية"); if (d.from < todayStr()) fail("لا يمكن طلب إجازة بتاريخ سابق"); if (!n) fail("لا توجد أيام عمل في هذه الفترة");
+      if (d.type === "casual") { if (n > 2) fail("الإجازة العارضة يومان كحد أقصى في المرة"); const used = S.col.payLeaves.filter(l => l.emp === e.id && l.type === "casual" && l.status !== "cancelled" && (l.from || "").startsWith(d.from.slice(0, 4))).reduce((s, l) => s + leaveDays(l.from, l.to), 0); if (used + n > 7) fail(`تتجاوز حد العارضة (7 أيام في السنة)؛ المستخدم ${used}`); }
+      const b = e.hire ? leaveBal(e, d.from) : null; if (b && LEAVE_T[d.type]?.[1] && b.bal < n && !d._ok) { d._ok = true; fail(`رصيدك (${b.bal.toFixed(2)} يوم) أقل من الأيام المطلوبة. اضغط إرسال مرة أخرى إذا أردت تقديم الطلب وترك القرار للمعتمد`); }
+      const rid = await wfRpc("wf_submit", { p_type: "LEAVE", p_ref: null, p_payload: { type: d.type, from: d.from, to: d.to, days: n, note: d.note || "", bal: b ? b.bal : null } }); await refetch("wfReqs", rid); }, okMsg: "أُرسل طلب الإجازة للاعتماد" }); };
+ACT.essLoan = () => { const e = myEmp(); if (!e) return; const nm = addMonths(todayStr().slice(0, 7) + "-01", 1).slice(0, 7);
+  openModal({ title: "طلب سلفة", d: { amount: "", n: "1", start: nm, note: "" }, saveLabel: "إرسال الطلب",
+    body() { const d = this.d; return `<div class="grid"><label class="fld"><span>المبلغ <i>*</i></span><input type="number" min="0" step="any" data-scope="md" data-bind="d.amount" data-re value="${esc(d.amount)}"></label><label class="fld"><span>عدد الأقساط</span><input type="number" min="1" max="60" step="1" data-scope="md" data-bind="d.n" data-re value="${esc(d.n)}"></label>
+      <label class="fld"><span>بداية الخصم المقترحة</span><input type="month" data-scope="md" data-bind="d.start" value="${esc(d.start)}"></label><label class="fld wide"><span>السبب</span><input data-scope="md" data-bind="d.note" value="${esc(d.note)}"></label></div>
+      <div class="acc-head" style="margin-top:10px"><div class="grow"><span>القسط الشهري التقريبي</span><b>${fmt(num(d.n) ? payRound(num(d.amount) / num(d.n)) : 0)}</b></div></div>`; },
+    async save() { const d = this.d; if (!(num(d.amount) > 0)) fail("أدخل المبلغ"); if (!(num(d.n) >= 1 && num(d.n) <= 60)) fail("عدد الأقساط من 1 إلى 60");
+      const open = sumBy(S.col.payLoans.filter(L => L.emp === e.id && L.status !== "stopped"), L => Math.max(0, num(L.amount) - num(S.essPaid?.[L.id] ?? 0)));
+      const rid = await wfRpc("wf_submit", { p_type: "LOAN", p_ref: null, p_payload: { amount: num(d.amount), n: Math.round(num(d.n)), start: d.start || "", note: d.note || "", open: payRound(open) } }); await refetch("wfReqs", rid); }, okMsg: "أُرسل طلب السلفة للاعتماد" }); };
+
+/* ---------------- workflow settings ---------------- */
+V.wfCfg = {
+  perm: "workflow.cfg",
+  render() { const T = wfCfgDoc().types || {};
+    return `<div class="card"><div class="info">لكل نوع مستند: فعّل دورة الاعتماد وحدد خطواتها بالترتيب. في كل خطوة يكفي موافقة أي واحد من المعتمدين المحددين، ويمكن لأي معتمد تحويل الاعتماد لشخص آخر يعتمد بالنيابة عنه. «المدير المباشر» يُؤخذ من ملف الموظف (للموظفين) أو من ملف موظف مُعدّ المستند. خطوة لها «حد أدنى للمبلغ» تُتخطى إذا كان المبلغ أقل منه. مُعدّ المستند لا يعتمد مستنده، فتُتخطى الخطوة إذا كان هو المعتمد الوحيد فيها.</div>
+      <div class="tbl-wrap"><table><thead><tr><th>النوع</th><th>الحالة</th><th>الخطوات</th><th>بعد الموافقة النهائية</th><th></th></tr></thead><tbody>
+      ${WF_CFG_TYPES.map(k => { const c = T[k] || {}; return `<tr><td><b>${esc(WF_TYPES[k])}</b></td><td>${c.on ? '<span class="pill ok">مفعّل</span>' : '<span class="pill">غير مفعّل</span>'}</td><td style="font-size:12px">${(c.steps || []).map((s, i) => `${i + 1}. ${esc(s.name || "")}: ${s.mode === "manager" ? "المدير المباشر" : (s.users || []).map(wfName).map(esc).join(" أو ") || "—"}${num(s.min) ? ` (من ${fmt(num(s.min))})` : ""}`).join("<br>") || "-"}</td><td style="font-size:12px">${esc(WF_EFFECT[k])}${k === "LOAN" && (c.payUsers || []).length ? ` – الصرف: ${(c.payUsers || []).map(wfName).map(esc).join("، ")}` : ""}</td><td>${can("workflow.cfg") ? `<button class="btn sm" data-act="wfCfgEdit" data-k="${k}">تعديل</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`; }
+};
+ACT.wfCfgEdit = el => { const k = el.dataset.k; const c = clone(wfCfgDoc().types?.[k] || {}); const d = { on: !!c.on, steps: (c.steps || []).map(s => ({ name: s.name || "", mode: s.mode || "user", users: s.users || [], min: s.min ?? "" })), payUsers: c.payUsers || [] };
+  if (!d.steps.length) d.steps.push({ name: ["LEAVE", "LOAN"].includes(k) ? "المدير المباشر" : "المراجعة", mode: ["LEAVE", "LOAN"].includes(k) ? "manager" : "user", users: [], min: "" });
+  const U = () => S.wfUsers || [];
+  openModal({ title: "دورة اعتماد: " + WF_TYPES[k], wide: true, d,
+    body() { const d = this.d; return `<label class="check"><input type="checkbox" data-scope="md" data-bind="d.on" ${chk(d.on)}> تفعيل دورة الاعتماد لهذا النوع</label>
+      ${d.steps.map((s, i) => `<div class="card" style="margin:10px 0;padding:10px"><div class="grid"><label class="fld"><span>الخطوة ${i + 1} – الاسم</span><input data-scope="md" data-bind="d.steps.${i}.name" value="${esc(s.name)}"></label>
+        <label class="fld"><span>المعتمد</span><select data-scope="md" data-bind="d.steps.${i}.mode" data-re>${opt([["user", "مستخدمون محددون"], ["manager", "المدير المباشر (من ملف الموظف)"]], s.mode)}</select></label>
+        <label class="fld"><span>حد أدنى للمبلغ (اختياري)</span><input type="number" step="any" min="0" data-scope="md" data-bind="d.steps.${i}.min" value="${esc(s.min)}"></label>
+        <div class="fld" style="align-self:end"><div class="acts">${i ? `<button class="btn sm" data-act="wfStepMv" data-i="${i}">↑</button>` : ""}<button class="btn sm dng" data-act="wfStepDel" data-i="${i}">حذف الخطوة</button></div></div></div>
+        <div style="font-size:12px;margin-top:6px">${s.mode === "manager" ? "إذا لم يكن للموظف مدير مباشر في ملفه يُستخدم البديل: " : "المعتمدون (يكفي أي واحد): "}${U().map(u => `<label class="check" style="display:inline-flex;margin-inline-end:10px"><input type="checkbox" data-act-change="wfUserTgl" data-i="${i}" data-u="${u.id}" ${chk(s.users.includes(u.id))}> ${esc(u.name)}</label>`).join("")}</div></div>`).join("")}
+      <button class="btn sm" data-act="wfStepAdd">+ خطوة</button>
+      ${k === "LOAN" ? `<h3>بعد الموافقة: من يُعدّ سند صرف السلفة؟</h3><div style="font-size:12px">${U().map(u => `<label class="check" style="display:inline-flex;margin-inline-end:10px"><input type="checkbox" data-act-change="wfPayTgl" data-u="${u.id}" ${chk(d.payUsers.includes(u.id))}> ${esc(u.name)}</label>`).join("")}</div>` : ""}
+      <div class="info" style="margin-top:10px">${esc(WF_EFFECT[k])}.</div>`; },
+    async save() { const d = this.d; if (d.on && !d.steps.length) fail("أضف خطوة واحدة على الأقل"); d.steps.forEach((s, i) => { if (s.mode === "user" && !s.users.length) fail(`الخطوة ${i + 1}: اختر معتمداً واحداً على الأقل`); });
+      const c = clone(wfCfgDoc()); delete c.id; c.types ||= {}; c.types[k] = { on: !!d.on, steps: d.steps.map(s => ({ name: (s.name || "").trim() || "اعتماد", mode: s.mode, users: s.users, min: s.min === "" ? "" : num(s.min) })), ...(k === "LOAN" ? { payUsers: d.payUsers } : {}) };
+      await put("wfCfg", "main", { ...c, ...stamp() }); } }); };
+ACT.wfUserTgl = el => { const s = S.md.d.steps[+el.dataset.i]; const u = el.dataset.u; s.users = el.checked ? [...new Set([...s.users, u])] : s.users.filter(x => x !== u); };
+ACT.wfPayTgl = el => { const d = S.md.d; const u = el.dataset.u; d.payUsers = el.checked ? [...new Set([...d.payUsers, u])] : d.payUsers.filter(x => x !== u); };
+ACT.wfStepAdd = () => { S.md.d.steps.push({ name: "", mode: "user", users: [], min: "" }); renderModal(); };
+ACT.wfStepDel = el => { S.md.d.steps.splice(+el.dataset.i, 1); renderModal(); };
+ACT.wfStepMv = el => { const a = S.md.d.steps, i = +el.dataset.i; [a[i - 1], a[i]] = [a[i], a[i - 1]]; renderModal(); };
+
+ACT.runWfSend = async el => { const d = S.draft; d._err = ""; try { await runStore("draft"); await refetch("payRuns", d._id); ACT.wfSend({ dataset: { type: "PAY", id: d._id } }); } catch (e) { d._err = e.message; render(); } };
 /* ================= FOREIGN-CURRENCY REVALUATION =================
    monetary balances (cash, custody, banks, customers, suppliers, staff, other receivables/payables) held in a foreign currency are restated at the closing rate;
    the difference goes to the exchange-differences account. Running it again for the same date gives zero, because earlier revaluations are already in the balances. */
