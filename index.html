@@ -631,7 +631,7 @@ const showIn = (a, k) => !!a && showList(a).includes(k);
 const CURW = { EGP: ["جنيه مصري", "قرش"], USD: ["دولار أمريكي", "سنت"], SAR: ["ريال سعودي", "هللة"], EUR: ["يورو", "سنت"], AED: ["درهم إماراتي", "فلس"] };
 
 /* ================= state ================= */
-const COLS = ["permTpl", "accounts", "banks", "bankAccounts", "currencies", "rates", "costCenters", "journalTypes", "assetCats", "entries", "depRuns", "recons", "settings", "attachments", "chequeBooks", "taxCodes", "periods", "pos", "leases", "payTerms", "payEmp", "payLoans", "payRuns", "payCfg", "payLeaves"];
+const COLS = ["permTpl", "accounts", "banks", "bankAccounts", "currencies", "rates", "costCenters", "journalTypes", "assetCats", "entries", "depRuns", "recons", "settings", "attachments", "chequeBooks", "taxCodes", "periods", "pos", "leases", "payTerms", "payEmp", "payLoans", "payRuns", "payCfg", "payLeaves", "payDocs"];
 const S = {
   sb: null, session: null, profile: null, users: [],
   col: Object.fromEntries(COLS.map(c => [c, []])),
@@ -875,7 +875,7 @@ const canK = (kind, act) => { kind = String(kind || "JV").toUpperCase();
   if (kind === "REV") return can("reverse"); if (kind === "CLS" || kind === "OP") return can("master.yearEnd");
   return act === "draft" ? can(`vouchers.${vk(kind)}.draft`) || can(`vouchers.${vk(kind)}.post`) : can(`vouchers.${vk(kind)}.${act}`); };
 const PERM_TREE = [
-  { k: "payroll", l: "الرواتب والأجور (سرية)", c: [["payroll.emp", "ملفات الموظفين والسلف"], ["payroll.run", "إعداد مسير الرواتب"], ["payroll.post", "ترحيل قيد الرواتب وصرفها"], ["payroll.leave", "تسجيل الإجازات"], ["payroll.cfg", "إعدادات الرواتب"], ["payroll.rep", "تقارير الرواتب"]] },
+  { k: "payroll", l: "الرواتب والأجور (سرية)", c: [["payroll.emp", "ملفات الموظفين والسلف"], ["payroll.run", "إعداد مسير الرواتب"], ["payroll.post", "ترحيل قيد الرواتب وصرفها"], ["payroll.leave", "تسجيل الإجازات"], ["payroll.docs", "أرشيف مستندات الموظفين"], ["payroll.cfg", "إعدادات الرواتب"], ["payroll.rep", "تقارير الرواتب"]] },
   { k: "master", l: "إعدادات النظام", c: [["master.accounts", "شجرة الحسابات"], ["master.banks", "تكويد البنوك والحسابات"], ["master.currencies", "العملات وأسعار الصرف"], ["master.costCenters", "مراكز التكلفة"], ["master.assetCats", "فئات الأصول"], ["master.chequeBooks", "دفاتر الشيكات"], ["master.taxCodes", "أكواد الضرائب"], ["master.payTerms", "شروط الدفع"], ["master.journalTypes", "أنواع اليوميات ورموزها"], ["master.periods", "إقفال الشهور والسنوات"], ["master.yearEnd", "إقفال السنة وترحيل الأرصدة"], ["master.company", "بيانات الشركة"], ["master.backup", "النسخ الاحتياطي"]] },
   { k: "vouchers", l: "السندات والقيود", c: [
     ...[["rv", "سند قبض"], ["pv", "سند صرف"], ["jv", "قيد يومية"], ["si", "فاتورة مبيعات"], ["pi", "فاتورة مشتريات"]].map(([k, l]) => ({ k: "vouchers." + k, l, c: [["vouchers." + k + ".post", "حفظ وترحيل"], ["vouchers." + k + ".draft", "حفظ كمسودة"], ["vouchers." + k + ".del", "حذف"], ...(k === "jv" ? [["vouchers.jv.copy", "نسخ القيود"]] : [])] })),
@@ -902,7 +902,7 @@ const PERM_TPL = [
   { id: "_view", name: "اطلاع فقط", perms: ["vouchers.journal", "assets.reg", "leases.paid", "reports", "home"] },
   { id: "_mgr", name: "مدير مالي (كل الصلاحيات عدا إدارة المستخدمين)", perms: ["master", "vouchers", "reverse", "recon", "reconPost", "alloc", "assets", "leases", "reports", "home"] }];
 /* the permission each screen needs */
-const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", payTerms: "master.payTerms", payEmp: "payroll", payLoans: "payroll", payRuns: "payroll", payRun: "payroll", payRep: "payroll", payCfg: "payroll", payLeave: "payroll", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
+const VIEW_PERM = { accounts: "master.accounts", banks: "master.banks", currencies: "master.currencies", costCenters: "master.costCenters", assetCats: "master.assetCats", chequeBooks: "master.chequeBooks", taxCodes: "master.taxCodes", payTerms: "master.payTerms", payEmp: "payroll", payLoans: "payroll", payRuns: "payroll", payRun: "payroll", payRep: "payroll", payCfg: "payroll", payLeave: "payroll", payDocs: "payroll", journalTypes: "master.journalTypes", periods: "master.periods", yearEnd: "master.yearEnd", users: "users", company: "master.company", backup: "master.backup",
   rv: "vouchers.rv", pv: "vouchers.pv", jv: "vouchers.jv", si: "vouchers.si", pi: "vouchers.pi", poList: "vouchers.po", po: "vouchers.po", journal: "vouchers.journal", instruments: "vouchers.instruments", recon: "recon", reconEdit: "recon", alloc: "alloc", fxReval: "vouchers.fx",
   assetReg: "assets.reg", ast: "assets.ast", depRun: "assets.dep", depNew: "assets.dep", leases: "leases.manage", leaseDue: "leases.due", leasePaid: "leases.paid",
   taxSum: "reports.tax.sum", taxDet: "reports.tax.det", f41: "reports.tax.form", aging: "reports.rep.aging", stmt: "reports.rep.stmt", balances: "reports.rep.balances", ccStmt: "reports.rep.ccStmt", tb: "reports.rep.tb", bs: "reports.fs.bs", pl: "reports.fs.pl", soce: "reports.fs.soce", cf: "reports.fs.cf" };
@@ -1103,7 +1103,7 @@ const NAV = [
   { k: "vouch", label: "السندات والقيود", icon: "vouch", perm: "vouchers", items: [["rv", "سند قبض"], ["pv", "سند صرف"], ["jv", "قيد يومية"], ["si", "فاتورة مبيعات"], ["pi", "فاتورة مشتريات"], ["poList", "أوامر الشراء"], ["journal", "دفتر القيود"], ["instruments", "الشيكات والحوالات"], ["recon", "مطابقة البنوك", "recon"], ["alloc", "توزيع المصروفات العمومية", "alloc"], ["fxReval", "فروق إعادة تقييم العملة"]], hidden: { reconEdit: "مطابقة بنكية", po: "أمر شراء" } },
   { k: "assets", label: "الأصول الثابتة", icon: "assets", perm: "assets", items: [["assetReg", "سجل الأصول"], ["ast", "قيد أصول"], ["depRun", "تشغيل الإهلاك"]], hidden: { depNew: "حركة إهلاك جديدة" } },
   { k: "lease", label: "العقود الإيجارية", icon: "lease", perm: "leases", items: [["leases", "العقود الإيجارية"], ["leaseDue", "الإيجارات المستحقة"], ["leasePaid", "المسدد شهرياً"]] },
-  { k: "payroll", label: "الرواتب والأجور", icon: "people", perm: "payroll", items: [["payRuns", "مسيرات الرواتب"], ["payEmp", "ملفات الموظفين"], ["payLoans", "السلف والقروض"], ["payLeave", "الإجازات والأرصدة"], ["payRep", "تقارير الرواتب"], ["payCfg", "إعدادات الرواتب"]], hidden: { payRun: "payRuns" } },
+  { k: "payroll", label: "الرواتب والأجور", icon: "people", perm: "payroll", items: [["payRuns", "مسيرات الرواتب"], ["payEmp", "ملفات الموظفين"], ["payLoans", "السلف والقروض"], ["payLeave", "الإجازات والأرصدة"], ["payDocs", "أرشيف مستندات الموظفين"], ["payRep", "تقارير الرواتب"], ["payCfg", "إعدادات الرواتب"]], hidden: { payRun: "payRuns" } },
   { k: "tax", label: "الضرائب", icon: "tax", perm: "reports", items: [["taxSum", "الإقرار الضريبي (مجمع)"], ["taxDet", "تقرير الضرائب التفصيلي"], ["f41", "نموذج 41 – الخصم من المنبع"]] },
   { k: "rep", label: "كشوف الحساب", icon: "rep", perm: "reports", items: [["stmt", "كشف حساب تفصيلي"], ["balances", "كشف حساب بأرصدة الإغلاق"], ["ccStmt", "كشف حساب مراكز التكلفة"], ["tb", "ميزان المراجعة"], ["aging", "أعمار الديون"]] },
   { k: "fs", label: "القوائم المالية", icon: "fs", perm: "reports", items: [["bs", "قائمة المركز المالي"], ["pl", "قائمة الأرباح أو الخسائر"], ["soce", "قائمة التغير في حقوق الملكية"], ["cf", "قائمة التدفقات النقدية"]] }
@@ -3642,7 +3642,7 @@ function openEmp(id) {
   const ex = id && empOf(id); const d = ex ? clone(ex) : { name: "", empNo: "", natId: "", job: "", cc: "", hire: todayStr(), end: "", status: "active", accountId: "", pay: {}, insured: true, insNo: "", insWage: "", taxExempt: false, method: "bank", bank: "", bankAcct: "", iban: "" };
   d.pay ||= {}; d.provOpen ||= {}; const fixed = payItems().filter(i => i.kind === "earn" && i.nature === "fixed");
   openModal({ title: ex ? "ملف الموظف – " + ex.name : "موظف جديد", d, wide: true,
-    extra: () => ex ? `<button class="btn" data-act="lvCard" data-id="${ex.id}">كشف الإجازات</button>${canPay("post") && !ex.settle?.entryId ? `<button class="btn acc" data-act="empSettle" data-id="${ex.id}">تسوية نهاية الخدمة</button>` : ""}${ex.settle?.entryId ? `<button class="btn" data-act="settlePrint" data-id="${ex.id}">${ico("print")}طباعة التسوية</button>` : ""}` : "",
+    extra: () => ex ? `<button class="btn" data-act="hrEmp" data-id="${ex.id}">${ico("clip")}الأرشيف (${hrDocsOf(ex.id).length})</button><button class="btn" data-act="lvCard" data-id="${ex.id}">كشف الإجازات</button>${canPay("post") && !ex.settle?.entryId ? `<button class="btn acc" data-act="empSettle" data-id="${ex.id}">تسوية نهاية الخدمة</button>` : ""}${ex.settle?.entryId ? `<button class="btn" data-act="settlePrint" data-id="${ex.id}">${ico("print")}طباعة التسوية</button>` : ""}` : "",
     body() { const d = this.d; const P = payYear(todayStr().slice(0, 4)); const sugg = !d.accountId && d.empNo ? S.idx.accs.find(a => a.kind === "employee" && isLeaf(a) && String(a.fields?.empNo || "") === String(d.empNo)) : null;
       const used = S.col.payEmp.filter(e => e.id !== id).map(e => e.accountId);
       return `<h3>البيانات الأساسية</h3><div class="grid">
@@ -3895,7 +3895,7 @@ V.payCfg = {
       ${ed ? `<div class="bar" style="margin-top:10px"><button class="btn" data-act="payItemEdit" data-i="-1">+ بند</button><label class="fld" style="min-width:320px"><span>أنواع السلف (مفصولة بفاصلة)</span><input id="loanTypesIn" value="${esc((c.loanTypes?.length ? c.loanTypes : PAY_LOAN_TYPES).join("، "))}"></label><button class="btn" data-act="payLoanTypes">حفظ الأنواع</button></div>` : ""}</div>
     <div class="card"><h2>معايير القانون لكل سنة</h2><div class="tbl-wrap"><table><thead><tr><th>السنة</th><th class="n">أجر الاشتراك (أدنى – أقصى)</th><th class="n">حصة الموظف / الشركة</th><th class="n">الإعفاء الشخصي</th><th>شرائح كسب العمل</th><th class="n">صندوق الشهداء</th><th></th></tr></thead><tbody>
       ${Object.keys(Y).sort().map(y => { const p = Y[y]; return `<tr><td><b>${esc(y)}</b>${c.years?.[y] ? "" : ' <small class="muted">(افتراضي)</small>'}</td><td class="n">${fmt(p.insMin)} – ${fmt(p.insMax)}</td><td class="n">${p.emp}% / ${p.er}%</td><td class="n">${fmt(p.exempt)}</td><td style="font-size:12px">${(p.brackets || []).map(([u, r], i, B) => `${i ? fmt(num(B[i - 1][0])) : "0"}${num(u) ? "–" + fmt(num(u)) : "+"}: ${r}%`).join(" · ")}</td><td class="n">${p.martyrs}%</td><td>${ed ? `<button class="btn sm" data-act="payYearEdit" data-y="${y}">تعديل</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>
-      ${ed ? `<div class="bar" style="margin-top:10px"><button class="btn" data-act="payYearEdit" data-y="">+ سنة</button></div>` : ""}<div class="info">القيم الافتراضية: قانون التأمينات 148 لسنة 2019 (حدود أجر الاشتراك لعامي 2026 و2027 حسب إعلان الهيئة القومية للتأمين الاجتماعي)، وشرائح ضريبة المرتبات بالقانون 7 لسنة 2024 مع إلغاء مزايا الشرائح الأدنى تدريجياً للدخل فوق 600 ألف جنيه سنوياً. عدّلها عند صدور أي تعديل.</div></div>` + leaveCfgCard(ed);
+      ${ed ? `<div class="bar" style="margin-top:10px"><button class="btn" data-act="payYearEdit" data-y="">+ سنة</button></div>` : ""}<div class="info">القيم الافتراضية: قانون التأمينات 148 لسنة 2019 (حدود أجر الاشتراك لعامي 2026 و2027 حسب إعلان الهيئة القومية للتأمين الاجتماعي)، وشرائح ضريبة المرتبات بالقانون 7 لسنة 2024 مع إلغاء مزايا الشرائح الأدنى تدريجياً للدخل فوق 600 ألف جنيه سنوياً. عدّلها عند صدور أي تعديل.</div></div>` + leaveCfgCard(ed) + hrCfgCard(ed);
   }
 };
 async function payCfgSave(patchObj) { const c = clone(payCfg()); delete c.id; await put("payCfg", "main", { ...c, ...patchObj, ...stamp() }); }
@@ -4095,6 +4095,96 @@ function empLeaveSection(d) { return `<h3>الإجازات ونهاية الخد
     ${payCfg().prov?.leave || payCfg().prov?.eos ? `<label class="fld"><span>مخصص إجازات مكوَّن سابقاً</span><input type="number" step="any" data-scope="md" data-bind="d.provOpen.leave" value="${esc(d.provOpen?.leave ?? "")}"></label><label class="fld"><span>مخصص مكافأة مكوَّن سابقاً</span><input type="number" step="any" data-scope="md" data-bind="d.provOpen.eos" value="${esc(d.provOpen?.eos ?? "")}"></label>` : ""}</div>
     ${d.hire ? (() => { const b = leaveBal(d, todayStr()); return `<div class="acc-head"><div><span>الاستحقاق السنوي الحالي</span><b>${b.ent} يوم</b></div><div><span>المستحق حتى اليوم</span><b>${b.acc.toFixed(2)}</b></div><div><span>المستخدم</span><b>${b.taken}</b></div><div class="grow"><span>الرصيد المتبقي</span><b>${b.bal.toFixed(2)} يوم</b></div></div>`; })() : ""}
     ${d.settle ? `<div class="info">تمت تسوية نهاية الخدمة في ${esc(d.settle.date)} (${esc(EOS_REASONS[d.settle.reason] || "")}) بالقيد ${esc(d.settle.entryNo || "")}: بدل إجازات ${fmt(d.settle.leave)}، مكافأة ${fmt(d.settle.eos)}، الصافي ${fmt(d.settle.net)}.</div>` : ""}`; }
+
+/* ---------------- employee document archive (contracts, certificates, official papers) ----------------
+   files live in the private storage bucket "hrdocs", readable only by users with a payroll permission */
+const HR_DOC_DEF = [
+  { code: "CONTRACT", name: "عقد العمل", req: true, exp: true }, { code: "NATID", name: "بطاقة الرقم القومي", req: true, exp: true }, { code: "BIRTH", name: "شهادة الميلاد", req: true },
+  { code: "QUAL", name: "المؤهل الدراسي", req: true }, { code: "MILITARY", name: "الموقف من التجنيد", req: true }, { code: "CRIMINAL", name: "صحيفة الحالة الجنائية (الفيش)", req: true, exp: true },
+  { code: "INS1", name: "استمارة التأمينات (1)", req: true }, { code: "INS6", name: "استمارة التأمينات (6) – عند ترك الخدمة" }, { code: "WORKBOOK", name: "كعب العمل / شهادة الخبرة السابقة" },
+  { code: "MEDICAL", name: "الكشف الطبي", exp: true }, { code: "PHOTO", name: "صور شخصية" }, { code: "CERT", name: "شهادات ودورات مهنية", exp: true },
+  { code: "PERMIT", name: "تصريح عمل (لغير المصريين)", exp: true }, { code: "PASSPORT", name: "جواز السفر", exp: true }, { code: "LETTER", name: "خطابات وقرارات إدارية (ترقية، جزاء، إنذار)" }, { code: "OTHER", name: "أخرى" }];
+const hrTypes = () => (payCfg().docTypes?.length ? payCfg().docTypes : HR_DOC_DEF).filter(t => t.active !== false);
+const hrType = c => (payCfg().docTypes?.length ? payCfg().docTypes : HR_DOC_DEF).find(t => t.code === c);
+const canHr = () => canPay("emp") || canPay("docs");
+const hrDocsOf = id => S.col.payDocs.filter(d => d.emp === id).sort((a, b) => (a.type || "").localeCompare(b.type || "") || (b.at || "").localeCompare(a.at || ""));
+const HR_WARN = 30;
+function hrState(d, today = todayStr()) { if (!d.expiry) return ""; if (d.expiry < today) return "expired"; if (dayN(d.expiry) - dayN(today) <= HR_WARN) return "soon"; return "ok"; }
+const hrPill = d => { const s = hrState(d); return s === "expired" ? `<span class="pill bad">منتهي ${esc(d.expiry)}</span>` : s === "soon" ? `<span class="pill warn">ينتهي ${esc(d.expiry)}</span>` : d.expiry ? `<span class="muted">${esc(d.expiry)}</span>` : "-"; };
+/* the latest document of each type decides whether it is present / valid */
+function hrMissing(e) { const have = new Map(); for (const d of hrDocsOf(e.id)) if (!have.has(d.type) || (d.expiry || "9") > (have.get(d.type).expiry || "9")) have.set(d.type, d);
+  return { missing: hrTypes().filter(t => t.req && !have.has(t.code)), expired: [...have.values()].filter(d => hrState(d) === "expired"), soon: [...have.values()].filter(d => hrState(d) === "soon") }; }
+const hrDocTable = (L, showEmp) => `<div class="tbl-wrap"><table><thead><tr>${showEmp ? "<th>الموظف</th>" : ""}<th>نوع المستند</th><th>الوصف / الرقم</th><th>تاريخ الإصدار</th><th>تاريخ الانتهاء</th><th>الملف</th><th>رُفع بواسطة</th><th></th></tr></thead><tbody>
+  ${L.map(d => `<tr>${showEmp ? `<td>${esc(empLabel(empOf(d.emp)))}</td>` : ""}<td>${esc(hrType(d.type)?.name || d.type)}</td><td>${esc(d.title || "")}${d.no ? ` <span class="code">${esc(d.no)}</span>` : ""}${d.notes ? `<div class="muted" style="font-size:12px">${esc(d.notes)}</div>` : ""}</td><td class="n">${esc(d.issue || "")}</td><td class="n">${hrPill(d)}</td>
+    <td style="font-size:12px">${esc(d.name || "")} <span class="muted">${fmtSize(d.size || 0)}</span></td><td style="font-size:12px">${esc(d.byName || "")}<div class="muted">${esc((d.at || "").slice(0, 10))}</div></td>
+    <td><div class="acts"><button class="btn sm" data-act="hrView" data-id="${d.id}">عرض</button>${canHr() ? `<button class="btn sm" data-act="hrEdit" data-id="${d.id}">تعديل</button><button class="btn sm dng" data-act="hrDel" data-id="${d.id}">حذف</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>`;
+
+V.payDocs = {
+  perm: "payroll",
+  render() {
+    const f = (S.f.payDocs ||= { tab: "status", emp: "", type: "", q: "", st: "" }); const q = (f.q || "").trim().toLowerCase();
+    const E = S.col.payEmp.filter(e => (e.status || "active") !== "ended" && (!q || `${e.empNo} ${e.name}`.toLowerCase().includes(q))).sort((a, b) => String(a.empNo).localeCompare(String(b.empNo), "en", { numeric: true }));
+    const tabs = `<div class="seg"><button class="btn sm ${f.tab === "status" ? "pri" : ""}" data-act="hrTab" data-t="status">حالة ملفات الموظفين</button><button class="btn sm ${f.tab === "list" ? "pri" : ""}" data-act="hrTab" data-t="list">كل المستندات</button></div>`;
+    const all = S.col.payDocs; const exp = all.filter(d => hrState(d) === "expired" && (empOf(d.emp)?.status || "active") !== "ended").length, soon = all.filter(d => hrState(d) === "soon" && (empOf(d.emp)?.status || "active") !== "ended").length;
+    const kp = `<div class="kpis"><div class="kpi"><span>عدد المستندات</span><b>${all.length}</b></div><div class="kpi"><span>منتهية الصلاحية</span><b class="${exp ? "neg" : ""}">${exp}</b></div><div class="kpi"><span>تنتهي خلال ${HR_WARN} يوماً</span><b>${soon}</b></div><div class="kpi"><span>موظفون ملفاتهم ناقصة</span><b>${E.filter(e => hrMissing(e).missing.length).length}</b></div></div>`;
+    if (f.tab === "list") { const L = all.filter(d => (!f.emp || d.emp === f.emp) && (!f.type || d.type === f.type) && (!f.st || hrState(d) === f.st) && (!q || `${empOf(d.emp)?.name} ${empOf(d.emp)?.empNo} ${d.title} ${d.no} ${d.name}`.toLowerCase().includes(q))).sort((a, b) => String(empOf(a.emp)?.empNo || "").localeCompare(String(empOf(b.emp)?.empNo || ""), "en", { numeric: true }) || (a.type || "").localeCompare(b.type || ""));
+      return `${kp}<div class="card"><div class="bar">${tabs}<label class="fld" style="min-width:220px"><span>الموظف</span><select data-scope="f" data-bind="emp" data-re>${opt(S.col.payEmp.map(e => [e.id, empLabel(e)]), f.emp, "الكل")}</select></label><label class="fld"><span>النوع</span><select data-scope="f" data-bind="type" data-re>${opt(hrTypes().map(t => [t.code, t.name]), f.type, "الكل")}</select></label>
+        <label class="fld"><span>الصلاحية</span><select data-scope="f" data-bind="st" data-re>${opt([["expired", "منتهية"], ["soon", `تنتهي خلال ${HR_WARN} يوماً`], ["ok", "سارية"]], f.st, "الكل")}</select></label><label class="fld"><span>بحث</span><input data-scope="f" data-bind="q" data-re value="${esc(f.q)}"></label><div class="sp"></div>${repTools()}${canHr() ? `<button class="btn pri" data-act="hrNew">+ رفع مستند</button>` : ""}</div>
+        ${L.length ? hrDocTable(L, true) : `<div class="empty">لا توجد مستندات وفق هذه الفلاتر.</div>`}</div>`; }
+    return `${kp}<div class="card"><div class="bar">${tabs}<label class="fld" style="min-width:220px"><span>بحث</span><input data-scope="f" data-bind="q" data-re value="${esc(f.q)}"></label><div class="sp"></div>${repTools()}${canHr() ? `<button class="btn pri" data-act="hrNew">+ رفع مستند</button>` : ""}</div>
+      ${E.length ? `<div class="tbl-wrap"><table><thead><tr><th>الموظف</th><th class="n">عدد المستندات</th><th>مستندات مطلوبة ناقصة</th><th>منتهية / قاربت على الانتهاء</th><th></th></tr></thead><tbody>
+        ${E.map(e => { const m = hrMissing(e); return `<tr><td><span class="code">${esc(e.empNo || "")}</span> ${esc(e.name)}</td><td class="n">${hrDocsOf(e.id).length || "-"}</td><td style="font-size:12px">${m.missing.length ? `<span class="neg">${m.missing.map(t => esc(t.name)).join("، ")}</span>` : '<span class="pill ok">مكتمل</span>'}</td>
+          <td style="font-size:12px">${[...m.expired.map(d => `<span class="pill bad">${esc(hrType(d.type)?.name || "")} ${esc(d.expiry)}</span>`), ...m.soon.map(d => `<span class="pill warn">${esc(hrType(d.type)?.name || "")} ${esc(d.expiry)}</span>`)].join(" ") || "-"}</td>
+          <td><button class="btn sm" data-act="hrEmp" data-id="${e.id}">${ico("clip")}الملف</button></td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">لا يوجد موظفون.</div>`}
+      <div class="info">المستندات محفوظة في مخزن خاص لا يفتحه إلا من له صلاحية الرواتب، ويُفتح كل ملف برابط مؤقت لمدة 10 دقائق. المستندات المطلوبة وأنواعها تُعدَّل من «إعدادات الرواتب».</div></div>`;
+  }
+};
+ACT.hrTab = el => { S.f.payDocs.tab = el.dataset.t; render(); };
+/* archive of one employee (from the list or from the employee file) */
+ACT.hrEmp = el => { const e = empOf(el.dataset.id); if (!e) return; const back = S.md && S.md.title?.startsWith("ملف الموظف") ? S.md : null;
+  openModal({ title: "أرشيف مستندات " + e.name, wide: true, noSave: true, _live: true, hrEmp: e.id, _back: back,
+    body() { const L = hrDocsOf(e.id); const m = hrMissing(e);
+      return `${m.missing.length ? `<div class="warnbox">مستندات مطلوبة غير مرفوعة: ${m.missing.map(t => esc(t.name)).join("، ")}</div>` : `<div class="info">الملف مكتمل بالمستندات المطلوبة.</div>`}
+        ${L.length ? hrDocTable(L, false) : `<div class="empty">لا توجد مستندات بعد.</div>`}`; },
+    extra: () => `${canHr() ? `<button class="btn acc" data-act="hrNew" data-emp="${e.id}">⬆ رفع مستند</button>` : ""}${back ? `<button class="btn" data-act="hrBack">العودة لملف الموظف</button>` : ""}` }); };
+ACT.hrBack = () => { const b = S.md?._back; if (b) { S.md = b; renderModal(); } else closeModal(); };
+ACT.hrNew = el => openHrDoc(null, el.dataset.emp || S.f.payDocs?.emp || "");
+ACT.hrEdit = el => openHrDoc(el.dataset.id);
+function openHrDoc(id, emp) { const ex = id && S.col.payDocs.find(x => x.id === id); const back = S.md?.hrEmp ? S.md : null;
+  const d = ex ? clone(ex) : { emp, type: "", title: "", no: "", issue: "", expiry: "", notes: "" };
+  openModal({ title: ex ? "تعديل بيانات مستند" : "رفع مستند للأرشيف", d, saveLabel: ex ? "حفظ" : "رفع وحفظ",
+    body() { const d = this.d; const t = hrType(d.type); return `<div class="grid"><label class="fld s2"><span>الموظف <i>*</i></span><select data-scope="md" data-bind="d.emp" ${ex ? "disabled" : ""}>${opt(S.col.payEmp.map(e => [e.id, empLabel(e)]), d.emp, "— اختر —")}</select></label>
+      <label class="fld s2"><span>نوع المستند <i>*</i></span><select data-scope="md" data-bind="d.type" data-re>${opt(hrTypes().map(t => [t.code, t.name + (t.req ? " ★" : "")]), d.type, "— اختر —")}</select></label>
+      <label class="fld s2"><span>الوصف</span><input data-scope="md" data-bind="d.title" value="${esc(d.title)}" placeholder="مثل: عقد محدد المدة سنة / بكالوريوس تجارة"></label><label class="fld"><span>رقم المستند</span><input class="ltr" data-scope="md" data-bind="d.no" value="${esc(d.no)}"></label>
+      <label class="fld"><span>تاريخ الإصدار</span><input type="date" data-scope="md" data-bind="d.issue" value="${esc(d.issue)}"></label><label class="fld"><span>تاريخ الانتهاء${t?.exp ? " (مهم للتنبيه)" : ""}</span><input type="date" data-scope="md" data-bind="d.expiry" value="${esc(d.expiry)}"></label>
+      <label class="fld wide"><span>ملاحظات</span><input data-scope="md" data-bind="d.notes" value="${esc(d.notes)}"></label>
+      ${ex ? `<div class="fld wide"><span>الملف</span><b>${esc(ex.name)}</b></div>` : `<label class="fld wide"><span>الملف <i>*</i> <small class="muted">PDF أو صورة حتى 20 ميجابايت</small></span><input type="file" id="hrFile" accept=".pdf,image/*,.doc,.docx"><small class="muted" id="hrFileName">${S.md?._file ? "تم اختيار: " + esc(S.md._file.name) : ""}</small></label>`}</div>`; },
+    async save() { const d = this.d; const f = S.md._file; if (!empOf(d.emp)) fail("اختر الموظف"); if (!d.type) fail("اختر نوع المستند"); if (d.issue && d.expiry && d.expiry < d.issue) fail("تاريخ الانتهاء قبل تاريخ الإصدار");
+      const doc = { emp: d.emp, type: d.type, title: (d.title || "").trim(), no: (d.no || "").trim(), issue: d.issue || "", expiry: d.expiry || "", notes: d.notes || "" };
+      if (ex) { await put("payDocs", id, { ...ex, ...doc, id: undefined, ...stamp() }); }
+      else { if (!f) fail("اختر الملف"); if (f.size > 20 * 1048576) fail("الملف يتجاوز 20 ميجابايت");
+        const ext = (f.name.split(".").pop() || "bin").replace(/[^A-Za-z0-9]/g, "").slice(0, 8) || "bin"; const path = `${d.emp}/${newId()}.${ext}`;
+        const { error } = await S.sb.storage.from("hrdocs").upload(path, f, { contentType: f.type || "application/octet-stream", upsert: false }); if (error) throw sbErr(error);
+        try { await put("payDocs", null, { ...doc, path, name: f.name, size: f.size, mime: f.type || "", at: new Date().toISOString(), by: S.profile.id, byName: S.profile.name, ...stamp() }); }
+        catch (er) { await S.sb.storage.from("hrdocs").remove([path]); throw er; } }
+      if (back) setTimeout(() => { S.md = back; renderModal(); }, 0); }, okMsg: ex ? "تم الحفظ" : "تم رفع المستند" }); }
+document.addEventListener("change", e => { if (e.target.id !== "hrFile" || !S.md) return; S.md._file = e.target.files[0] || null; const n = $("#hrFileName"); if (n) n.textContent = S.md._file ? "تم اختيار: " + S.md._file.name : "";
+  const d = S.md.d; if (S.md._file && !d.title) d.title = S.md._file.name.replace(/\.[^.]+$/, ""); });
+ACT.hrView = async el => { const a = S.col.payDocs.find(x => x.id === el.dataset.id); if (!a) return; const w = window.open("", "_blank");
+  const { data, error } = await S.sb.storage.from("hrdocs").createSignedUrl(a.path, 600); if (error) { w?.close(); return toast(sbErr(error).message, true); } if (w) w.location = data.signedUrl; else location.href = data.signedUrl; };
+ACT.hrDel = el => { const a = S.col.payDocs.find(x => x.id === el.dataset.id); if (!a) return; const back = S.md;
+  openModal({ title: "حذف مستند", body: () => `<p>سيُحذف المستند «${esc(hrType(a.type)?.name || "")} – ${esc(a.name)}» للموظف ${esc(empOf(a.emp)?.name || "")} نهائياً. هل أنت متأكد؟</p>`, saveLabel: "حذف", okMsg: "تم الحذف",
+    async save() { const { error } = await S.sb.storage.from("hrdocs").remove([a.path]); if (error) throw sbErr(error); await del("payDocs", a.id); if (back) setTimeout(() => { S.md = back; renderModal(); }, 0); } }); };
+/* settings: document types */
+function hrCfgCard(ed) { const T = payCfg().docTypes?.length ? payCfg().docTypes : HR_DOC_DEF;
+  return `<div class="card"><h2>أنواع مستندات أرشيف الموظفين</h2><div class="tbl-wrap"><table><thead><tr><th>الكود</th><th>النوع</th><th>مطلوب في ملف كل موظف</th><th>له تاريخ انتهاء</th><th>الحالة</th><th></th></tr></thead><tbody>
+    ${T.map((t, k) => `<tr class="${t.active === false ? "muted" : ""}"><td class="code">${esc(t.code)}</td><td>${esc(t.name)}</td><td>${t.req ? "نعم" : "-"}</td><td>${t.exp ? "نعم" : "-"}</td><td>${t.active === false ? "موقوف" : "نشط"}</td><td>${ed ? `<button class="btn sm" data-act="hrTypeEdit" data-i="${k}">تعديل</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+    ${ed ? `<div class="bar" style="margin-top:10px"><button class="btn" data-act="hrTypeEdit" data-i="-1">+ نوع مستند</button></div>` : ""}</div>`; }
+ACT.hrTypeEdit = el => { const T = clone(payCfg().docTypes?.length ? payCfg().docTypes : HR_DOC_DEF); const k = +el.dataset.i; const d = k >= 0 ? clone(T[k]) : { code: "", name: "", req: false, exp: false, active: true };
+  openModal({ title: k >= 0 ? "نوع مستند" : "نوع مستند جديد", d, body() { const d = this.d; return `<div class="grid"><label class="fld"><span>الكود</span><input class="ltr" data-scope="md" data-bind="d.code" value="${esc(d.code)}" ${k >= 0 ? "disabled" : ""}></label><label class="fld s2"><span>الاسم</span><input data-scope="md" data-bind="d.name" value="${esc(d.name)}"></label>
+      <label class="check"><input type="checkbox" data-scope="md" data-bind="d.req" ${chk(d.req)}> مطلوب في ملف كل موظف</label><label class="check"><input type="checkbox" data-scope="md" data-bind="d.exp" ${chk(d.exp)}> له تاريخ انتهاء (تنبيه قبل ${HR_WARN} يوماً)</label><label class="check"><input type="checkbox" data-scope="md" data-bind="d.active" ${chk(d.active !== false)}> نشط</label></div>`; },
+    async save() { const d = this.d; d.code = (d.code || "").trim().toUpperCase(); if (!/^[A-Z0-9_]{1,12}$/.test(d.code)) fail("الكود حروف إنجليزية وأرقام"); if (!(d.name || "").trim()) fail("أدخل الاسم"); if (T.some((t, i) => i !== k && t.code === d.code)) fail("الكود مستخدم");
+      if (k >= 0) T[k] = d; else T.push(d); await payCfgSave({ docTypes: T }); } }); };
 
 /* ================= FOREIGN-CURRENCY REVALUATION =================
    monetary balances (cash, custody, banks, customers, suppliers, staff, other receivables/payables) held in a foreign currency are restated at the closing rate;
