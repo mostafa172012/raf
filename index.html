@@ -573,6 +573,23 @@ th.cmp,td.cmp{background:color-mix(in srgb,var(--surface) 92%,var(--ink) 8%)}
 .side-foot .me .av{background:linear-gradient(135deg,var(--acc-2),var(--acc-line));box-shadow:0 0 0 2px rgba(217,182,90,.25)}
 .side-foot button{transition:color .2s,background .2s,padding .25s}.side-foot button:hover{padding-right:18px}
 @media (prefers-reduced-motion: reduce){.side.anim *,.grp.just ul li{animation:none!important}.grp li button,.grp>button .ico,.home-btn .ico{transition:none}}
+
+/* login banner only: twinkling stars, a slow light sweep, occasional shooting star, glow travelling on the gold edge */
+.auth-fx{position:absolute;inset:0 0 auto 0;height:220px;overflow:hidden;pointer-events:none;z-index:0}
+.auth-fx .st{position:absolute;width:var(--s,2px);height:var(--s,2px);border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.75);opacity:0;animation:rafTw var(--d,4s) ease-in-out var(--l,0s) infinite}
+.auth-fx .st.g{background:#f3d98a;box-shadow:0 0 8px 2px rgba(230,201,111,.75)}
+.auth-fx .st.x::before,.auth-fx .st.x::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);transform:translate(-50%,-50%)}
+.auth-fx .st.x::after{transform:translate(-50%,-50%) rotate(90deg)}
+@keyframes rafTw{0%,100%{opacity:0;transform:scale(.4)}45%{opacity:.95;transform:scale(1)}60%{opacity:.6;transform:scale(.85)}}
+.auth-fx .sweep{position:absolute;top:-40%;bottom:-40%;width:38%;left:-45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.07) 45%,rgba(255,236,180,.11) 50%,rgba(255,255,255,.06) 55%,transparent);transform:skewX(-18deg);animation:rafSweep 9s cubic-bezier(.45,.05,.3,1) 1.2s infinite}
+@keyframes rafSweep{0%{left:-45%}55%,100%{left:120%}}
+.auth-fx .shoot{position:absolute;top:22%;right:-10%;width:130px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.95));transform:rotate(-12deg);opacity:0;animation:rafShoot 11s ease-in 3s infinite}
+.auth-fx .shoot.b{top:48%;animation-delay:8.5s;animation-duration:13s}
+@keyframes rafShoot{0%{opacity:0;transform:translateX(0) rotate(-12deg)}2%{opacity:1}9%{opacity:0;transform:translateX(-75vw) rotate(-12deg)}100%{opacity:0;transform:translateX(-75vw) rotate(-12deg)}}
+.auth-fx .edge{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden}.auth-fx .edge i{position:absolute;top:0;width:180px;height:2px;left:-200px;background:linear-gradient(90deg,transparent,#fff1c2,transparent);filter:drop-shadow(0 0 4px #e6c96f);animation:rafEdge 6s linear 2s infinite}
+@keyframes rafEdge{0%{left:-200px}60%,100%{left:calc(100% + 20px)}}
+.auth-card{z-index:1}
+@media (prefers-reduced-motion: reduce){.auth-fx *{animation:none!important}.auth-fx .st{opacity:.6}}
 /* payroll grid groups */
 .pay-grid tr.grp th{text-align:center;font-weight:700;border-bottom:1px solid var(--line)}.pay-grid th.g-earn,.pay-grid td.g-earn{background:color-mix(in srgb,var(--ok-soft) 45%,transparent)}.pay-grid th.g-ded,.pay-grid td.g-ded{background:color-mix(in srgb,var(--bad-soft) 45%,transparent)}.pay-grid th.g-net,.pay-grid td.g-net{background:var(--acc-soft)}.pay-grid th.g-tax,.pay-grid td.g-tax{background:var(--surface3)}.pay-grid td.nm{white-space:nowrap}.pay-grid th{white-space:normal;min-width:64px;font-size:11.5px}
 </style>
@@ -1365,7 +1382,7 @@ function amountWordsAr(v, cur) { v = r2(Math.abs(v)); const i = Math.floor(v), f
 /* ================= AUTH ================= */
 function authShell(inner) {
   $("#app").hidden = true; const r = $("#authRoot"); r.hidden = false;
-  r.innerHTML = `<div class="auth"><div class="auth-card"><div class="logos"><div class="logo-pair"><img class="logo-chip" src="${MARK}" alt="الرواف للاستشارات"><span class="lp-div"></span>${SANAD_SVG(46)}</div><div class="muted" style="font-size:.9em">برنامج حسابات الرواف للاستشارات</div></div>${inner}</div></div>`;
+  r.innerHTML = `<div class="auth">${authFx()}<div class="auth-card"><div class="logos"><div class="logo-pair"><img class="logo-chip" src="${MARK}" alt="الرواف للاستشارات"><span class="lp-div"></span>${SANAD_SVG(46)}</div><div class="muted" style="font-size:.9em">برنامج حسابات الرواف للاستشارات</div></div>${inner}</div></div>`;
 }
 const remEmail = () => { try { return localStorage.getItem("sanad.email") || ""; } catch { return ""; } };
 function showLogin(msg) {
@@ -4840,6 +4857,12 @@ function homeFx(el) { if (!S._fx) return; S._fx = false; if (matchMedia("(prefer
     const step = now => { const p = Math.min(1, Math.max(0, (now - t0) / dur)); const e = 1 - Math.pow(1 - p, 3); if (!b.isConnected) return; t.nodeValue = p >= 1 ? final : fmtN(target * e); if (p < 1) requestAnimationFrame(step); };
     t.nodeValue = fmtN(0); requestAnimationFrame(step); }); }
 { const prev = V.home.after; V.home.after = el => { prev?.(el); homeFx(el); }; }
+
+
+/* stars for the login banner (positions vary on every visit) */
+function authFx() { const st = []; for (let k = 0; k < 46; k++) { const x = Math.random() * 100, y = 6 + Math.random() * 84, z = Math.random(); const cls = z > .9 ? "st x" : z > .72 ? "st g" : "st";
+    st.push(`<span class="${cls}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${(1 + Math.random() * 2.2).toFixed(1)}px;--d:${(2.6 + Math.random() * 4).toFixed(2)}s;--l:${(-Math.random() * 6).toFixed(2)}s"></span>`); }
+  return `<div class="auth-fx" aria-hidden="true">${st.join("")}<i class="sweep"></i><i class="shoot"></i><i class="shoot b"></i><div class="edge"><i></i></div></div>`; }
 
 /* ================= FOREIGN-CURRENCY REVALUATION =================
    monetary balances (cash, custody, banks, customers, suppliers, staff, other receivables/payables) held in a foreign currency are restated at the closing rate;
