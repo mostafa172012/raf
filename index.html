@@ -533,7 +533,7 @@ th.cmp,td.cmp{background:color-mix(in srgb,var(--surface) 92%,var(--ink) 8%)}
 .top .navbtns .nb,.top .menu-btn{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#e9edf3;box-shadow:none}
 .top .navbtns .nb:hover,.top .menu-btn:hover{background:rgba(255,255,255,.14);border-color:rgba(217,182,90,.7);color:#fff}
 .top .who{color:#e9edf3;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:4px 6px 4px 12px}
-.auth{position:relative;flex-direction:column}.auth::before{content:"";position:absolute;inset:0 0 auto 0;height:220px;background:var(--hdr-img) center/cover no-repeat,var(--hdr-grad);border-bottom:2px solid var(--acc-line)}.auth-card{position:relative;margin-top:110px}
+.auth{position:relative;flex-direction:column;justify-content:center;padding:40px 16px}.auth::before{content:"";position:absolute;inset:0 0 auto 0;height:clamp(240px,42vh,400px);background:var(--hdr-img) center/cover no-repeat,var(--hdr-grad);border-bottom:2px solid var(--acc-line)}.auth-card{position:relative;margin-top:0;box-shadow:0 24px 60px -24px rgba(10,16,30,.45),0 2px 8px rgba(10,16,30,.06)}
 
 /* dashboard motion: entrance, hover lift with gold accent, growing bars, counting numbers */
 @keyframes rafUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -554,28 +554,36 @@ th.cmp,td.cmp{background:color-mix(in srgb,var(--surface) 92%,var(--ink) 8%)}
 @media (prefers-reduced-motion: reduce){#view.fx *{animation:none!important}.dsec .dp,.dsec .kpi,.mc{transition:none}.dsec .dp:hover,.dsec .kpi:hover,.mc:hover{transform:none}}
 
 /* sidebar in the header's navy family, a touch lighter, with a faint top glow */
-:root{--side-bg:radial-gradient(120% 40% at 100% 0%,rgba(76,110,160,.22),transparent 60%),linear-gradient(180deg,#22304a 0%,#1d283c 45%,#192232 100%);--side:#1d283c;--side2:#1d283c}
-.side{border-inline-start:1px solid rgba(255,255,255,.06)}
-/* sidebar motion: staggered entrance when opened, groups unfold item by item, gold hover indicator */
-@keyframes rafSideIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
-.side.anim .brand,.side.anim .home-btn,.side.anim .grp>button,.side.anim .side-foot{animation:rafSideIn .42s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k,0) * 38ms)}
-.grp.just ul li{animation:rafSideIn .32s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k,0) * 32ms)}
-.grp>button,.home-btn{transition:background .2s,color .2s}
-.grp>button .ico,.home-btn .ico{transition:transform .25s cubic-bezier(.2,.7,.2,1),color .2s,opacity .2s}
-.grp>button:hover .ico,.home-btn:hover .ico{transform:scale(1.12);color:var(--acc-2);opacity:1}
-.grp.open>button{color:#fff}.grp.open>button .ico{color:var(--acc-2);opacity:1}
-.home-btn.on{background:linear-gradient(270deg,rgba(217,182,90,.16),rgba(255,255,255,.04));box-shadow:inset -3px 0 0 var(--acc-2)}.home-btn.on .ico{color:var(--acc-2)}
-.grp li button{position:relative;transition:color .2s,background .25s,padding .25s cubic-bezier(.2,.7,.2,1)}
-.grp li button::before{content:"";position:absolute;right:17.5px;top:50%;width:6px;height:6px;border-radius:50%;background:var(--acc-2);box-shadow:0 0 0 3px rgba(217,182,90,.18);transform:translateY(-50%) scale(0);transition:transform .25s cubic-bezier(.2,.7,.2,1)}
-.grp li button:hover{padding-right:27px;color:#fff;background:linear-gradient(270deg,rgba(217,182,90,.10),transparent 85%)}
-.grp li button:hover::before,.grp li button.on::before{transform:translateY(-50%) scale(1)}
-.grp li button.on{padding-right:27px;background:linear-gradient(270deg,rgba(217,182,90,.18),rgba(255,255,255,.03) 85%);box-shadow:none}
-.side-foot .me .av{background:linear-gradient(135deg,var(--acc-2),var(--acc-line));box-shadow:0 0 0 2px rgba(217,182,90,.25)}
-.side-foot button{transition:color .2s,background .2s,padding .25s}.side-foot button:hover{padding-right:18px}
-@media (prefers-reduced-motion: reduce){.side.anim *,.grp.just ul li{animation:none!important}.grp li button,.grp>button .ico,.home-btn .ico{transition:none}}
+/* ---------- sidebar: navy shell with a faint data-flow pattern, icon tiles, gold indicators, quick motion ---------- */
+:root{--side:#1c2639;--side2:#1c2639;--side-ink:#e3e8f0;--side-muted:#a7b2c3;--side-bg:radial-gradient(130% 34% at 100% 0%,rgba(84,121,178,.26),transparent 62%),radial-gradient(90% 26% at 0% 100%,rgba(201,162,39,.13),transparent 70%),linear-gradient(180deg,#223150 0%,#1c2840 42%,#172033 100%)}
+.side{background:radial-gradient(rgba(255,255,255,.055) 1px,transparent 1.3px) 0 0/16px 16px,var(--side-bg);border-inline-start:1px solid rgba(255,255,255,.07);box-shadow:-8px 0 30px -12px rgba(5,10,20,.45);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.side .brand{border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:14px;margin-bottom:12px}
+.grp>button,.home-btn{border-radius:10px;padding:7px 10px;gap:11px;color:var(--side-ink);font-weight:600;transition:background .15s,color .15s}
+.grp>button .ico,.home-btn .ico{box-sizing:content-box;width:16px;height:16px;padding:6px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);opacity:1;color:#c7d1df;transition:background .18s,color .18s,border-color .18s,transform .18s cubic-bezier(.2,.7,.2,1)}
+.grp>button .chev{box-sizing:border-box;padding:0;background:none;border:0;width:15px;height:15px;opacity:.5}
+.grp>button:hover,.home-btn:hover{background:rgba(255,255,255,.055);color:#fff}
+.grp>button:hover .ico,.home-btn:hover .ico{background:rgba(217,182,90,.16);border-color:rgba(217,182,90,.35);color:#f0d68e;transform:translateY(-1px)}
+.grp>button:hover .chev{opacity:.85;transform:none}
+.grp>button .chev,.grp>button:hover .chev,.grp.open>button .chev{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:inherit!important}
+.grp.open>button{color:#fff}.grp.open>button .ico{background:linear-gradient(135deg,#e2c46c,#b8901f);border-color:transparent;color:#1b2433;box-shadow:0 4px 12px -4px rgba(201,162,39,.55)}
+.home-btn.on{background:linear-gradient(270deg,rgba(217,182,90,.17),rgba(255,255,255,.03));box-shadow:none;color:#fff}.home-btn.on .ico{background:linear-gradient(135deg,#e2c46c,#b8901f);border-color:transparent;color:#1b2433}
+.grp ul{padding-right:18px}.grp ul::before{right:22px;background:linear-gradient(180deg,rgba(217,182,90,.35),rgba(255,255,255,.08))}
+.grp li button{position:relative;color:var(--side-muted);padding:6px 24px 6px 10px;border-radius:8px;transition:color .15s,background .15s,padding .18s cubic-bezier(.2,.7,.2,1)}
+.grp li button::before{content:"";position:absolute;right:1px;top:50%;width:6px;height:6px;border-radius:50%;background:#56627a;transform:translateY(-50%) scale(.55);transition:transform .18s,background .18s,box-shadow .18s}
+.grp li button:hover{color:#fff;background:rgba(255,255,255,.06);padding-right:28px}
+.grp li button:hover::before{background:var(--acc-2);transform:translateY(-50%) scale(1)}
+.grp li button.on{color:#fff;font-weight:600;padding-right:28px;background:linear-gradient(270deg,rgba(217,182,90,.20),rgba(217,182,90,.04) 90%);box-shadow:inset -2px 0 0 var(--acc-2)}
+.grp li button.on::before{background:var(--acc-2);transform:translateY(-50%) scale(1.1);box-shadow:0 0 0 3px rgba(217,182,90,.22),0 0 10px rgba(217,182,90,.6)}
+.side button:focus-visible{outline:2px solid var(--acc-2);outline-offset:1px}
+.side-foot{border-top:1px solid rgba(255,255,255,.08)}.side-foot .me .av{background:linear-gradient(135deg,#e2c46c,#b8901f);color:#1b2433;box-shadow:0 0 0 2px rgba(217,182,90,.25)}
+.side-foot button{border-radius:8px;transition:color .15s,background .15s,padding .18s}.side-foot button:hover{padding-right:16px}
+@keyframes rafSideIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+.side.anim .brand,.side.anim .home-btn,.side.anim .grp>button,.side.anim .side-foot{animation:rafSideIn .26s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k,0) * 20ms)}
+.grp.just ul li{animation:rafSideIn .2s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k,0) * 14ms)}
+@media (prefers-reduced-motion: reduce){.side.anim *,.grp.just ul li{animation:none!important}.side *{transition:none!important}}
 
 /* login banner only: twinkling stars, a slow light sweep, occasional shooting star, glow travelling on the gold edge */
-.auth-fx{position:absolute;inset:0 0 auto 0;height:220px;overflow:hidden;pointer-events:none;z-index:0}
+.auth-fx{position:absolute;inset:0 0 auto 0;height:clamp(240px,42vh,400px);overflow:hidden;pointer-events:none;z-index:0}
 .auth-fx .st{position:absolute;width:var(--s,2px);height:var(--s,2px);border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(255,255,255,.75);opacity:0;animation:rafTw var(--d,4s) ease-in-out var(--l,0s) infinite}
 .auth-fx .st.g{background:#f3d98a;box-shadow:0 0 8px 2px rgba(230,201,111,.75)}
 .auth-fx .st.x::before,.auth-fx .st.x::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);transform:translate(-50%,-50%)}
@@ -590,6 +598,40 @@ th.cmp,td.cmp{background:color-mix(in srgb,var(--surface) 92%,var(--ink) 8%)}
 @keyframes rafEdge{0%{left:-200px}60%,100%{left:calc(100% + 20px)}}
 .auth-card{z-index:1}
 @media (prefers-reduced-motion: reduce){.auth-fx *{animation:none!important}.auth-fx .st{opacity:.6}}
+
+/* ---------- app-wide motion: page transitions, buttons, inputs, tables, toasts (CSS only; GPU-friendly transforms) ---------- */
+@keyframes rafPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes rafToast{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes rafPopIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+#view.page-in>*{animation:rafPage .32s cubic-bezier(.2,.7,.2,1) both}
+#view.page-in>*:nth-child(2){animation-delay:.04s}#view.page-in>*:nth-child(3){animation-delay:.08s}#view.page-in>*:nth-child(n+4){animation-delay:.11s}
+.btn{transition:background .15s,border-color .15s,color .15s,box-shadow .18s,transform .12s cubic-bezier(.2,.7,.2,1)}
+.btn:hover{box-shadow:0 4px 12px -6px rgba(16,24,40,.25)}
+.btn:active{transform:translateY(1px) scale(.98);box-shadow:none}
+.btn.pri:hover,.btn.acc:hover{transform:translateY(-1px)}
+.btn .ico{transition:transform .18s cubic-bezier(.2,.7,.2,1)}.btn:hover .ico{transform:scale(1.1)}
+.top .nb,.top .menu-btn{transition:background .15s,border-color .15s,transform .12s}.top .nb:active,.top .menu-btn:active{transform:scale(.96)}
+input,select,textarea{transition:border-color .15s,box-shadow .18s,background .15s}
+.tbl-wrap tbody tr{transition:background .12s}
+.modal{animation:rafPopIn .22s cubic-bezier(.2,.8,.2,1)}
+.toast:not([hidden]){animation:rafToast .25s cubic-bezier(.2,.8,.2,1)}
+.pill{transition:transform .15s}.chipf{transition:background .15s,border-color .15s,color .15s,transform .12s}.chipf:active{transform:scale(.97)}
+.card{transition:box-shadow .2s}
+@media (prefers-reduced-motion: reduce){#view.page-in>*,.modal,.toast{animation:none!important}.btn,.btn .ico,.chipf{transition:none}.btn:active,.btn.pri:hover,.btn.acc:hover{transform:none}}
+/* ---------- employees page ---------- */
+.emp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.emp-kpis .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--sh1);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.emp-kpis .kpi::after{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--acc-2),var(--acc-line))}
+.emp-kpis .kpi:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(16,24,40,.28)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px;font-size:12.5px}.chips .muted{margin-inline-start:8px}
+.chipf{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer;font:inherit}
+.chipf b{font-weight:600;font-size:11px;background:var(--surface3);border-radius:999px;padding:0 6px;min-width:18px;text-align:center}
+.chipf:hover{border-color:var(--acc-line)}.chipf.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--ink);font-weight:600}.chipf.on b{background:var(--acc-line);color:#fff}
+.emp-nm{display:flex;align-items:center;gap:10px;min-width:200px}.emp-nm .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:12.5px;color:#1b2433;background:linear-gradient(135deg,#ecd58f,#c39a2a)}
+.emp-nm b{display:block;font-weight:600}.emp-nm small{display:block;color:var(--muted);font-size:11.5px}.emp-nm .pill{margin-top:3px;margin-inline-end:4px}
+.emp-tbl tbody tr.clickable:hover{background:var(--acc-soft)}
+.cost-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:6px 0}.cost-box>div{border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface2)}
+.cost-box span{font-size:12px;color:var(--muted)}.cost-box b{font-size:1.08em;font-variant-numeric:tabular-nums}.cost-box .tot{background:var(--acc-soft);border-color:var(--acc-line)}.cost-box .tot b{color:var(--acc-ink,inherit)}
 /* payroll grid groups */
 .pay-grid tr.grp th{text-align:center;font-weight:700;border-bottom:1px solid var(--line)}.pay-grid th.g-earn,.pay-grid td.g-earn{background:color-mix(in srgb,var(--ok-soft) 45%,transparent)}.pay-grid th.g-ded,.pay-grid td.g-ded{background:color-mix(in srgb,var(--bad-soft) 45%,transparent)}.pay-grid th.g-net,.pay-grid td.g-net{background:var(--acc-soft)}.pay-grid th.g-tax,.pay-grid td.g-tax{background:var(--surface3)}.pay-grid td.nm{white-space:nowrap}.pay-grid th{white-space:normal;min-width:64px;font-size:11.5px}
 </style>
@@ -1251,7 +1293,7 @@ function go(v, params = {}) {
   if (!params._back && S.view && (S.view !== v || JSON.stringify(S.params || {}) !== JSON.stringify(params))) { S.hist.push({ v: S.view, params: S.params || {} }); if (S.hist.length > 40) S.hist.shift(); }
   if (RESET_F.includes(v) && !params.keep && S.view !== v) delete S.f[v];
   { const m = modOf(v); if (m && modOk(m)) modSet(m); }
-  if (v === "home") S._fx = true;
+  if (v === "home") S._fx = true; if (v !== S.view || params?.id !== S.params?.id) S._pageIn = true;
   S.view = v; S.params = params; S.draft = null;
   for (const g of NAV) if (g.items.some(i => i[0] === v)) S.open[g.k] = true;
   V[v]?.init?.(params);
@@ -1298,7 +1340,7 @@ ACT.acLens = btn => { const el = btn.parentElement.querySelector(".accin"); if (
 ACT.presReload = () => { PRES.saved = null; const v = S.view, p = { ...(S.params || {}), _back: true }; go(v, p); };
 ACT.go = el => go(el.dataset.v, el.dataset.id ? { id: el.dataset.id } : {});
 ACT.tgl = el => { S.open[el.dataset.g] = !S.open[el.dataset.g]; if (S.open[el.dataset.g]) S._grpJust = el.dataset.g; renderSide(); };
-const sideAnim = () => { const s = $("#side"); if (!s || matchMedia("(prefers-reduced-motion: reduce)").matches) return; s.classList.remove("anim"); void s.offsetWidth; s.classList.add("anim"); clearTimeout(S._sideT); S._sideT = setTimeout(() => s.classList.remove("anim"), 1200); };
+const sideAnim = () => { const s = $("#side"); if (!s || matchMedia("(prefers-reduced-motion: reduce)").matches) return; s.classList.remove("anim"); void s.offsetWidth; s.classList.add("anim"); clearTimeout(S._sideT); S._sideT = setTimeout(() => s.classList.remove("anim"), 700); };
 ACT.toggleSide = () => { const s = $("#side"); if (document.body.classList.contains("pinned") && innerWidth > 900) { const p = prefs(); p.pin = false; savePrefs(p); closeSide(); renderSide(); return; } const show = !s.classList.contains("show"); s.classList.toggle("show", show); if (show) sideAnim(); $("#scrim").hidden = !show; };
 ACT.pinSide = () => { const p = prefs(); p.pin = !p.pin; savePrefs(p); if (!p.pin) closeSide(); renderSide(); };
 ACT.pkSel = el => {
@@ -3727,28 +3769,12 @@ const payTot = (lines, k) => payRound(sumBy(lines, l => num(l[k])));
 const canPay = k => can("payroll." + k);
 
 /* ---------------- employee files ---------------- */
-V.payEmp = {
-  perm: "payroll",
-  render() {
-    const f = (S.f.payEmp ||= { q: "", st: "active" }); const q = (f.q || "").trim().toLowerCase(); const fixed = payItems().filter(i => i.kind === "earn" && i.nature === "fixed");
-    const list = S.col.payEmp.filter(e => (!f.st || (e.status || "active") === f.st) && (!q || `${e.empNo} ${e.name} ${e.job || ""} ${e.natId || ""}`.toLowerCase().includes(q))).sort((a, b) => String(a.empNo || "").localeCompare(String(b.empNo || ""), "en", { numeric: true }));
-    const noAcc = S.col.payEmp.filter(e => (e.status || "active") === "active" && !acc(e.accountId)).length; const unlinked = S.idx.accs.filter(a => isLeaf(a) && a.kind === "employee" && !S.col.payEmp.some(e => e.accountId === a.id)).length;
-    return `<div class="card"><div class="bar"><label class="fld" style="min-width:240px"><span>بحث</span><input data-scope="f" data-bind="q" data-re value="${esc(f.q)}" placeholder="الاسم أو الرقم الوظيفي أو الرقم القومي"></label>
-      <label class="fld"><span>الحالة</span><select data-scope="f" data-bind="st" data-re>${opt(Object.entries(EMP_ST), f.st, "الكل")}</select></label><div class="sp"></div>${repTools()}
-      ${canPay("emp") ? `${unlinked ? `<button class="btn" data-act="empImportCoa" title="إنشاء ملف رواتب لكل حساب موظف في شجرة الحسابات ليس له ملف">استيراد من شجرة الحسابات (${unlinked})</button>` : ""}<button class="btn" data-act="empXlsTpl">نموذج Excel للمرتبات</button><label class="btn" style="cursor:pointer">⬆ استيراد المرتبات من Excel<input type="file" id="empXlsFile" accept=".xlsx,.xls" hidden></label><button class="btn pri" data-act="empNew">+ موظف</button>` : ""}</div>
-      ${noAcc ? `<div class="warnbox">${noAcc} موظف على رأس العمل غير مربوط بحساب في شجرة الحسابات؛ اربطه من ملفه حتى تُخصم أقساط سلفه على حسابه.</div>` : ""}
-      ${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>الرقم الوظيفي</th><th>الاسم</th><th>الوظيفة</th><th>الإدارة (مركز التكلفة)</th><th>الحساب في الشجرة</th>${fixed.map(i => `<th class="n">${esc(i.name)}</th>`).join("")}<th class="n">إجمالي الثابت</th><th class="n">أجر الاشتراك التأميني</th><th>الصرف</th><th>الحالة</th><th></th></tr></thead><tbody>
-        ${list.map(e => { const a = acc(e.accountId); const P = payYear(todayStr().slice(0, 4)); return `<tr><td class="code">${esc(e.empNo || "")}</td><td>${esc(e.name)}${empExp(e).map(x => ` <span class="pill ${x.st === "expired" ? "bad" : "warn"}" title="${esc(x.d)} – ${expTxt(x)}">${x.k === "ctr" ? "العقد" : "التأمين الطبي"}: ${x.st === "expired" ? "منتهٍ" : "ينتهي " + esc(x.d)}</span>`).join("")}</td><td>${esc(e.job || "")}</td><td style="font-size:12px">${esc(ccName(e.cc))}</td><td>${a ? `<span class="code">${esc(a.code)}</span>` : '<span class="neg">غير مربوط</span>'}</td>${fixed.map(i => `<td class="n">${num(e.pay?.[i.code]) ? fmt(num(e.pay[i.code])) : "-"}</td>`).join("")}<td class="n"><b>${fmt(empFixed(e))}</b></td><td class="n">${e.insured === false ? '<span class="muted">غير مؤمن عليه</span>' : fmt(insWageOf(e, P))}</td><td>${e.method === "cash" ? "نقدي" : "تحويل بنكي"}</td><td>${(e.status || "active") === "active" ? '<span class="pill ok">على رأس العمل</span>' : `<span class="pill">${esc(EMP_ST[e.status] || "")}</span>`}</td><td>${canPay("emp") ? `<button class="btn sm" data-act="empEdit" data-id="${e.id}">تعديل</button>` : ""}</td></tr>`; }).join("")}
-        <tr class="tot"><td colspan="5">الإجمالي (${list.length} موظف)</td>${fixed.map(i => `<td class="n">${fmt(sumBy(list, e => num(e.pay?.[i.code])))}</td>`).join("")}<td class="n">${fmt(sumBy(list, e => empFixed(e)))}</td><td colspan="4"></td></tr></tbody></table></div>`
-      : `<div class="empty">${S.col.payEmp.length ? "لا يوجد موظفون وفق هذه الفلاتر." : "لا توجد ملفات موظفين بعد. ابدأ بـ «استيراد من شجرة الحسابات» لإنشاء ملف لكل موظف مسجل في الشجرة، ثم أكمل المرتبات من نموذج Excel أو من ملف كل موظف."}</div>`}</div>`;
-  },
-  after() { const i = $("#empXlsFile"); if (i) i.onchange = () => empXlsImport(i.files[0]); }
-};
 ACT.empNew = () => openEmp(); ACT.empEdit = el => openEmp(el.dataset.id);
 function openEmp(id) {
   const ex = id && empOf(id); const d = ex ? clone(ex) : { name: "", empNo: "", natId: "", job: "", cc: "", hire: todayStr(), end: "", status: "active", accountId: "", pay: {}, insured: true, insNo: "", insWage: "", taxExempt: false, method: "bank", bank: "", bankAcct: "", iban: "" };
   d.pay ||= {}; d.provOpen ||= {}; const fixed = payItems().filter(i => i.kind === "earn" && i.nature === "fixed");
   openModal({ title: ex ? "ملف الموظف – " + ex.name : "موظف جديد", d, wide: true,
+    extra: () => (ex ? `<button class="btn" data-act="empCard" data-id="${ex.id}">${ico("print")}طباعة كارت الموظف</button>` : ""),
     body() { const d = this.d; const P = payYear(todayStr().slice(0, 4)); const sugg = !d.accountId && d.empNo ? S.idx.accs.find(a => a.kind === "employee" && isLeaf(a) && String(a.fields?.empNo || "") === String(d.empNo)) : null;
       const used = S.col.payEmp.filter(e => e.id !== id).map(e => e.accountId);
       return `<h3>البيانات الأساسية</h3><div class="grid">
@@ -3781,6 +3807,7 @@ function openEmp(id) {
           <label class="fld s2"><span>طريقة احتساب الراتب</span><select data-scope="md" data-bind="d.payType" data-re>${opt(Object.entries(PAY_TYPE), d.payType || "gross")}</select></label>
           ${d.payType === "net" ? `<label class="fld s2"><span>تتحمل الشركة</span><select data-scope="md" data-bind="d.netCovers" data-re>${opt(Object.entries(NET_COV), d.netCovers || "tax")}</select></label>` : ""}</div>
           ${(() => { const x = empTaxPreview(d); return `<div class="acc-head" style="margin-top:8px"><div><span>الخاضع الشهري (كل البنود الخاضعة)</span><b>${fmt(payRound(x.taxable - x.gu))}</b></div>${x.gu ? `<div><span>Gross-up (تتحمله الشركة)</span><b>${fmt(x.gu)}</b></div>` : ""}<div><span>تأمينات الموظف</span><b>${fmt(x.insEmp)}</b></div><div><span>الوعاء بعد التأمينات</span><b>${fmt(payRound(x.taxable - x.insEmp))}</b></div><div><span>الضريبة الشهرية</span><b>${fmt(x.tax)}</b></div><div><span>صندوق الشهداء (0.05%)</span><b>${fmt(x.martyrs)}</b></div><div class="grow"><span>الصافي (شهر كامل)</span><b>${fmt(x.net)}</b></div></div><div class="muted" style="font-size:12px">الوعاء = كل البنود الخاضعة (أساسي وبدلات ومتغيرات) بعد خصم الغياب والإجازات بدون أجر والتأخير، ثم يُطرح منه تأمينات الموظف ويُحسب سنوياً (× 12) بالشرائح بعد الإعفاء الشخصي ÷ 12.${d.payType === "net" ? " في الراتب الصافي يحسب البرنامج مبلغاً إضافياً (Gross-up) يغطي الضريبة فيبقى الصافي كما هو متفق عليه." : ""}</div>`; })()}
+          ${empCostBlock(d)}
         <h3>طريقة صرف الراتب</h3><div class="grid"><label class="fld"><span>الطريقة</span><select data-scope="md" data-bind="d.method" data-re>${opt([["bank", "تحويل بنكي"], ["cash", "نقدي"]], d.method)}</select></label>
           ${d.method !== "cash" ? `<label class="fld"><span>البنك</span><input data-scope="md" data-bind="d.bank" value="${esc(d.bank)}"></label><label class="fld"><span>رقم الحساب</span><input class="ltr" data-scope="md" data-bind="d.bankAcct" value="${esc(d.bankAcct)}"></label><label class="fld s2"><span>IBAN</span><input class="ltr" data-scope="md" data-bind="d.iban" value="${esc(d.iban)}"></label>` : ""}</div>`; },
     async save() { const d = this.d; d.name = (d.name || "").trim(); d.empNo = String(d.empNo || "").trim(); if (!d.name) fail("أدخل اسم الموظف"); if (!d.empNo) fail("أدخل الرقم الوظيفي");
@@ -3860,6 +3887,7 @@ ACT.loanPv = el => { const L = S.col.payLoans.find(x => x.id === el.dataset.id);
 
 /* ---------------- monthly payroll run ---------------- */
 V.payRuns = {
+  landscape: true,
   perm: "payroll",
   render() {
     const L = S.col.payRuns.slice().sort((a, b) => (b.ym || "").localeCompare(a.ym || ""));
@@ -4864,6 +4892,81 @@ function authFx() { const st = []; for (let k = 0; k < 46; k++) { const x = Math
     st.push(`<span class="${cls}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--s:${(1 + Math.random() * 2.2).toFixed(1)}px;--d:${(2.6 + Math.random() * 4).toFixed(2)}s;--l:${(-Math.random() * 6).toFixed(2)}s"></span>`); }
   return `<div class="auth-fx" aria-hidden="true">${st.join("")}<i class="sweep"></i><i class="shoot"></i><i class="shoot b"></i><div class="edge"><i></i></div></div>`; }
 
+/* ================= EMPLOYEES: list, filters, company cost, printable employee card ================= */
+const PAY_METHOD = { bank: "تحويل بنكي", cash: "نقداً" };
+/* full-month cost of an employee to the company: salary & allowances (+ gross-up for net contracts) + employer insurance */
+function empCost(e) { const x = payCalc({ emp: e.id, days: 30, absDays: 0, v: {} }, todayStr().slice(0, 7), null, e);
+  return { x, fixed: empFixed(e), gu: num(x.gu), insEr: num(x.insEr), total: payRound(num(x.gross) + num(x.insEr)), net: num(x.net) + num(x.loan) }; }
+const empInits = n => String(n || "").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("");
+const isIns = e => e.insured !== false;
+function empFilter(f) { const q = (f.q || "").trim().toLowerCase();
+  return S.col.payEmp.filter(e => (!f.st || (e.status || "active") === f.st) && (!f.pt || (e.payType || "gross") === f.pt) && (!f.ins || (f.ins === "y" ? isIns(e) : !isIns(e))) && (!f.med || (f.med === "y" ? !!e.medOn : !e.medOn)) && (!f.cc || e.cc === f.cc)
+    && (!q || `${e.empNo} ${e.name} ${e.job || ""} ${e.natId || ""}`.toLowerCase().includes(q))).sort((a, b) => String(a.empNo || "").localeCompare(String(b.empNo || ""), "en", { numeric: true })); }
+const ptBadge = e => (e.payType === "net" ? '<span class="pill acc">Net</span>' : '<span class="pill">Gross</span>');
+V.payEmp = {
+  perm: "payroll", landscape: true,
+  render() {
+    const f = (S.f.payEmp ||= { q: "", st: "active", pt: "", ins: "", med: "", cc: "" }); const fixed = payItems().filter(i => i.kind === "earn" && i.nature === "fixed").filter(i => i.code === "BASIC" || S.col.payEmp.some(e => num(e.pay?.[i.code])));
+    const list = empFilter(f); const C = new Map(list.map(e => [e.id, empCost(e)])); const P = payYear(todayStr().slice(0, 4));
+    const noAcc = S.col.payEmp.filter(e => (e.status || "active") === "active" && !acc(e.accountId)).length; const unlinked = S.idx.accs.filter(a => isLeaf(a) && a.kind === "employee" && !S.col.payEmp.some(e => e.accountId === a.id)).length;
+    const ccs = [...new Set(S.col.payEmp.map(e => e.cc).filter(Boolean))].map(id => [id, ccName(id)]);
+    const chip = (k, v, l, n) => `<button class="chipf ${f[k] === v ? "on" : ""}" data-act="empF" data-k="${k}" data-v="${f[k] === v ? "" : v}">${esc(l)}<b>${n}</b></button>`;
+    const base = empFilter({ ...f, pt: "", ins: "", med: "" });
+    return `<div class="emp-kpis">${kpi("الموظفون", 0, { raw: list.length, note: `${list.filter(e => (e.payType || "gross") === "gross").length} Gross · ${list.filter(e => e.payType === "net").length} Net` })}${kpi("مؤمن عليهم", 0, { raw: list.filter(isIns).length, note: `${list.filter(e => !isIns(e)).length} غير مؤمن عليهم` })}${kpi("التأمين الطبي", 0, { raw: list.filter(e => e.medOn).length, note: "مشترك" })}
+        ${kpi("الرواتب الثابتة الشهرية", sumBy(list, e => C.get(e.id).fixed))}${kpi("تكلفة الشركة الشهرية", sumBy(list, e => C.get(e.id).total), { note: "الرواتب + Gross-up + حصة الشركة في التأمينات" })}</div>
+      <div class="card"><div class="bar"><label class="fld" style="min-width:240px"><span>بحث</span><input data-scope="f" data-bind="q" data-re value="${esc(f.q)}" placeholder="الاسم أو الرقم الوظيفي أو الرقم القومي أو الوظيفة"></label>
+        <label class="fld"><span>الحالة</span><select data-scope="f" data-bind="st" data-re>${opt(Object.entries(EMP_ST), f.st, "الكل")}</select></label>${ccs.length > 1 ? `<label class="fld"><span>الإدارة</span><select data-scope="f" data-bind="cc" data-re>${opt(ccs, f.cc, "الكل")}</select></label>` : ""}<div class="sp"></div>${repTools()}
+        ${canPay("emp") ? `${unlinked ? `<button class="btn" data-act="empImportCoa" title="إنشاء ملف رواتب لكل حساب موظف في شجرة الحسابات ليس له ملف">استيراد من الشجرة (${unlinked})</button>` : ""}<button class="btn" data-act="empXlsTpl">${ico("xls")}نموذج Excel</button><label class="btn" style="cursor:pointer">${ico("up")}استيراد من Excel<input type="file" id="empXlsFile" accept=".xlsx,.xls" hidden></label><button class="btn pri" data-act="empNew">+ موظف</button>` : ""}</div>
+        <div class="chips"><span class="muted">طريقة الراتب:</span>${chip("pt", "gross", "Gross", base.filter(e => (e.payType || "gross") === "gross").length)}${chip("pt", "net", "Net", base.filter(e => e.payType === "net").length)}
+          <span class="muted">التأمينات الاجتماعية:</span>${chip("ins", "y", "مؤمن عليه", base.filter(isIns).length)}${chip("ins", "n", "غير مؤمن عليه", base.filter(e => !isIns(e)).length)}
+          <span class="muted">التأمين الطبي:</span>${chip("med", "y", "مشترك", base.filter(e => e.medOn).length)}${chip("med", "n", "غير مشترك", base.filter(e => !e.medOn).length)}${f.pt || f.ins || f.med ? `<button class="lnk" data-act="empFClear">مسح الفلاتر</button>` : ""}</div>
+        ${noAcc ? `<div class="warnbox">${noAcc} موظف على رأس العمل غير مربوط بحساب في شجرة الحسابات؛ اربطه من ملفه حتى تُخصم أقساط سلفه على حسابه.</div>` : ""}
+        ${list.length ? `<div class="tbl-wrap emp-tbl"><table><thead><tr><th>الموظف</th><th>الرقم الوظيفي</th><th>الإدارة</th><th>الراتب</th>${fixed.map(i => `<th class="n">${esc(i.name)}</th>`).join("")}<th class="n">إجمالي الثابت</th><th class="n">الصافي التقريبي</th><th>التأمينات</th><th>التأمين الطبي</th><th class="n">تكلفة الشركة</th><th>الحساب</th><th>الحالة</th><th></th></tr></thead><tbody>
+          ${list.map(e => { const a = acc(e.accountId); const c = C.get(e.id); const st = e.status || "active"; return `<tr class="clickable" data-act="empEdit" data-id="${e.id}"><td><div class="emp-nm"><span class="av">${esc(empInits(e.name))}</span><div><b>${esc(e.name)}</b><small>${esc(e.job || "—")}</small>${empExp(e).map(x => `<span class="pill ${x.st === "expired" ? "bad" : "warn"}" title="${esc(x.d)} – ${expTxt(x)}">${x.k === "ctr" ? "العقد" : "التأمين الطبي"}: ${x.st === "expired" ? "منتهٍ" : "ينتهي " + esc(x.d)}</span>`).join("")}</div></div></td>
+            <td class="code">${esc(e.empNo || "")}</td><td style="font-size:12px">${esc(ccName(e.cc))}</td><td>${ptBadge(e)}${e.taxExempt ? ' <span class="pill">معفى</span>' : ""}</td>${fixed.map(i => `<td class="n">${num(e.pay?.[i.code]) ? fmt(num(e.pay[i.code])) : "-"}</td>`).join("")}<td class="n"><b>${fmt(c.fixed)}</b></td><td class="n">${fmt(c.net)}</td>
+            <td>${isIns(e) ? `<span class="pill ok" title="أجر الاشتراك ${fmt(insWageOf(e, P))}">مؤمن عليه</span>` : '<span class="pill">غير مؤمن</span>'}</td><td>${e.medOn ? `<span class="pill ok" title="${esc(e.medCo || "")} ${esc(e.medEnd || "")}">مشترك</span>` : '<span class="muted">—</span>'}</td>
+            <td class="n"><b>${fmt(c.total)}</b></td><td>${a ? `<span class="code">${esc(a.code)}</span>` : '<span class="neg">غير مربوط</span>'}</td><td><span class="pill ${st === "active" ? "ok" : st === "ended" ? "" : "warn"}">${esc(EMP_ST[st])}</span></td>
+            <td><div class="acts"><button class="btn sm" data-act="empCard" data-id="${e.id}" title="طباعة كارت الموظف">${ico("print")}</button></div></td></tr>`; }).join("")}
+          <tr class="tot"><td colspan="4">الإجمالي (${list.length} موظف)</td>${fixed.map(i => `<td class="n">${fmt(sumBy(list, e => num(e.pay?.[i.code])))}</td>`).join("")}<td class="n">${fmt(sumBy(list, e => C.get(e.id).fixed))}</td><td class="n">${fmt(sumBy(list, e => C.get(e.id).net))}</td><td colspan="2"></td><td class="n">${fmt(sumBy(list, e => C.get(e.id).total))}</td><td colspan="3"></td></tr></tbody></table></div>`
+        : `<div class="empty">${S.col.payEmp.length ? "لا يوجد موظفون وفق هذه الفلاتر." : "لا توجد ملفات موظفين بعد. ابدأ بـ «استيراد من الشجرة» لإنشاء ملف لكل موظف مسجل في الشجرة، ثم أكمل المرتبات من نموذج Excel أو من ملف كل موظف."}</div>`}
+        <div class="muted" style="font-size:12px;margin-top:6px">الصافي التقريبي وتكلفة الشركة لشهر كامل بدون غياب أو إضافي أو سلف.</div></div>`;
+  },
+  after() { const i = $("#empXlsFile"); if (i) i.onchange = () => empXlsImport(i.files[0]); }
+};
+ACT.empF = el => { S.f.payEmp[el.dataset.k] = el.dataset.v; render(); };
+ACT.empFClear = () => { Object.assign(S.f.payEmp, { pt: "", ins: "", med: "" }); render(); };
+/* company cost block inside the employee file */
+function empCostBlock(d) { if (!num(empFixed(d))) return ""; const c = empCost(d); const x = c.x;
+  return `<h3>إجمالي ما تتحمله الشركة شهرياً</h3><div class="cost-box"><div><span>الأساسي والبدلات الثابتة</span><b>${fmt(c.fixed)}</b></div>${c.gu ? `<div><span>ضرائب وتأمينات تتحملها الشركة (Gross-up)</span><b>${fmt(c.gu)}</b></div>` : ""}<div><span>حصة الشركة في التأمينات</span><b>${fmt(c.insEr)}</b></div>
+    <div class="tot"><span>الإجمالي الشهري</span><b>${fmt(c.total)}</b></div><div class="tot"><span>الإجمالي السنوي (× 12)</span><b>${fmt(payRound(c.total * 12))}</b></div></div>
+    <div class="muted" style="font-size:12px">يحصل الموظف على صافي ${fmt(c.net)} بعد تأمينات الموظف ${fmt(x.insEmp)} وكسب العمل ${fmt(x.tax)} والشهداء ${fmt(x.martyrs)}${d.payType === "net" ? " (تتحملها الشركة حسب العقد)" : ""}.</div>`; }
+/* printable employee card */
+ACT.empCard = (el, ev) => { ev?.stopPropagation?.(); const e = empOf(el.dataset.id); if (!e) return; const c = empCost(e); const x = c.x; const P = payYear(todayStr().slice(0, 4)); const a = acc(e.accountId);
+  const it = payItems().filter(i => i.kind === "earn" && i.nature === "fixed" && num(e.pay?.[i.code]));
+  const F = (l, v) => `<div class="f"><span>${esc(l)}</span><b>${v === "" || v == null ? "—" : v}</b></div>`; const box = (t, body) => `<section><h3>${esc(t)}</h3><div class="fs">${body}</div></section>`;
+  const loans = S.col.payLoans.filter(L => L.emp === e.id && L.status !== "stopped").map(L => ({ L, rem: Math.max(0, payRound(num(L.amount) - loanPaid(L))) })).filter(y => y.rem > 0);
+  const css = `<style>.ecard{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.ecard section{border:1px solid #d9dde3;border-radius:8px;padding:8px 10px;break-inside:avoid}.ecard section.w{grid-column:1/-1}.ecard h3{margin:0 0 6px;font-size:11.5px;color:#8a6a10;border-bottom:1px solid #eee3c4;padding-bottom:4px}
+    .ecard .fs{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.ecard .f{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;border-bottom:1px dotted #e3e6ea;padding:2px 0}.ecard .f span{color:#5d6470}.ecard .f b{font-weight:600}
+    .ehead{display:flex;align-items:center;gap:12px;border:1px solid #d9dde3;border-radius:10px;padding:10px 12px;background:#f7f5ef}.ehead .av{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#d9b65a,#a07a14);color:#fff;display:grid;place-items:center;font-size:18px;font-weight:700}.ehead h2{margin:0;font-size:16px}.ehead small{color:#5d6470}.ehead .tg{margin-inline-start:auto;text-align:left;font-size:10.5px;color:#5d6470}
+    .ecard table{font-size:10.5px}.ecard .tot td{font-weight:700;background:#f3efe2}</style>`;
+  const body = `${css}${docHead("التاريخ", todayStr())}<div class="ttl"><h1>بطاقة بيانات موظف</h1><small>EMPLOYEE CARD</small></div>
+    <div class="ehead"><span class="av">${esc(empInits(e.name))}</span><div><h2>${esc(e.name)}</h2><small>${esc(e.job || "")}${e.cc ? " · " + esc(ccName(e.cc)) : ""}</small></div><div class="tg">الرقم الوظيفي<br><b style="font-size:14px;color:#1c2024">${esc(e.empNo || "")}</b><br>${esc(EMP_ST[e.status || "active"])}</div></div>
+    <div class="ecard">
+      ${box("البيانات الأساسية", F("الاسم", esc(e.name)) + F("الرقم الوظيفي", esc(e.empNo || "")) + F("الرقم القومي", esc(e.natId || "")) + F("الوظيفة", esc(e.job || "")) + F("الإدارة", esc(ccName(e.cc))) + F("تاريخ التعيين", esc(e.hire || "")) + F("الحالة", esc(EMP_ST[e.status || "active"])) + F("انتهاء الخدمة", esc(e.end || "")))}
+      ${box("العقد والتأمين الطبي", F("نوع العقد", e.ctrType === "fixed" ? "محدد المدة" : "غير محدد المدة") + F("بداية العقد", esc(e.ctrStart || e.hire || "")) + F("نهاية العقد", esc(e.ctrType === "fixed" ? e.ctrEnd || "" : "")) + F("التأمين الطبي", e.medOn ? "مشترك" : "غير مشترك") + (e.medOn ? F("شركة التأمين", esc(e.medCo || "")) + F("الفئة", esc(e.medClass || "")) + F("رقم البطاقة", esc(e.medNo || "")) + F("الفترة", esc(`${e.medStart || ""} ← ${e.medEnd || ""}`)) : ""))}
+      <section class="w"><h3>مكونات الراتب الشهري</h3><table><thead><tr>${it.map(i => `<th class="n">${esc(i.name)}</th>`).join("")}<th class="n">إجمالي الثابت</th>${c.gu ? '<th class="n">Gross-up</th>' : ""}<th class="n">تأمينات الموظف</th><th class="n">كسب العمل</th><th class="n">الشهداء</th><th class="n">الصافي</th></tr></thead>
+        <tbody><tr>${it.map(i => `<td class="n">${fmt(num(e.pay[i.code]))}</td>`).join("")}<td class="n"><b>${fmt(c.fixed)}</b></td>${c.gu ? `<td class="n">${fmt(c.gu)}</td>` : ""}<td class="n">${fmt(x.insEmp)}</td><td class="n">${fmt(x.tax)}</td><td class="n">${fmt(x.martyrs)}</td><td class="n"><b>${fmt(c.net)}</b></td></tr></tbody></table></section>
+      ${box("التأمينات الاجتماعية", F("مؤمن عليه", isIns(e) ? "نعم" : "لا") + F("الرقم التأميني", esc(e.insNo || "")) + F("أجر الاشتراك", isIns(e) ? fmt(insWageOf(e, P)) : "") + F("حصة الموظف", fmt(x.insEmp)) + F("حصة الشركة", fmt(x.insEr)) + F("نسبة الموظف / الشركة", `${num(P.emp)}% / ${num(P.er)}%`))}
+      ${box("ضريبة كسب العمل", F("طريقة الراتب", e.payType === "net" ? "صافي (Net)" : "إجمالي (Gross)") + (e.payType === "net" ? F("تتحمل الشركة", esc(NET_COV[e.netCovers || "tax"])) : "") + F("معفى", e.taxExempt ? "نعم" : "لا") + F("الوعاء الشهري", fmt(payRound(num(x.taxable) - num(x.insEmp)))) + F("الضريبة الشهرية", fmt(x.tax)) + F("الوعاء السنوي التقريبي", fmt(payRound((num(x.taxable) - num(x.insEmp)) * 12))))}
+      ${box("التكلفة على الشركة", F("الأساسي والبدلات", fmt(c.fixed)) + (c.gu ? F("Gross-up", fmt(c.gu)) : "") + F("حصة الشركة في التأمينات", fmt(c.insEr)) + F("الإجمالي الشهري", `<span style="color:#8a6a10">${fmt(c.total)}</span>`) + F("الإجمالي السنوي", fmt(payRound(c.total * 12))))}
+      ${box("الصرف والربط المحاسبي", F("طريقة الصرف", esc(PAY_METHOD[e.method] || e.method || "")) + F("البنك", esc(e.bank || "")) + F("رقم الحساب", esc(e.bankAcct || "")) + F("IBAN", `<span style="direction:ltr;unicode-bidi:embed">${esc(e.iban || "")}</span>`) + F("حساب الموظف", a ? esc(`${a.code} – ${a.name}`) : "غير مربوط") + F("مركز التكلفة", esc(ccName(e.cc))))}
+      ${loans.length ? `<section class="w"><h3>السلف القائمة</h3><table><thead><tr><th>النوع</th><th>التاريخ</th><th class="n">المبلغ</th><th class="n">القسط</th><th>بداية الخصم</th><th class="n">المتبقي</th></tr></thead><tbody>${loans.map(({ L, rem }) => `<tr><td>${esc(L.type)}</td><td>${esc(L.date || "")}</td><td class="n">${fmt(L.amount)}</td><td class="n">${fmt(L.inst)}</td><td>${esc(L.start || "")}</td><td class="n">${fmt(rem)}</td></tr>`).join("")}<tr class="tot"><td colspan="5">الإجمالي</td><td class="n">${fmt(sumBy(loans, y => y.rem))}</td></tr></tbody></table></section>` : ""}
+    </div><div class="sig"><div>الموارد البشرية</div><div>المدير المالي</div><div>توقيع الموظف</div></div>`;
+  printDoc(docWrap("كارت موظف – " + e.name, body)); };
+
+/* page transition: animate the new screen once after navigation */
+{ const _r = render; render = function () { const r = _r.apply(this, arguments); if (S._pageIn) { S._pageIn = false; const v = $("#view"); if (v && !matchMedia("(prefers-reduced-motion: reduce)").matches) { v.classList.remove("page-in"); void v.offsetWidth; v.classList.add("page-in"); clearTimeout(S._piT); S._piT = setTimeout(() => v.classList.remove("page-in"), 500); } } return r; }; }
+
 /* ================= FOREIGN-CURRENCY REVALUATION =================
    monetary balances (cash, custody, banks, customers, suppliers, staff, other receivables/payables) held in a foreign currency are restated at the closing rate;
    the difference goes to the exchange-differences account. Running it again for the same date gives zero, because earlier revaluations are already in the balances. */
@@ -4988,7 +5091,7 @@ ACT.repPrint = () => {
   if (ah) { const per = ah.querySelector(".per b")?.textContent || ""; head = docHead("فترة الكشف", per);
     meta = `<div class="boxes">${[...ah.children].filter(x => !x.classList.contains("per")).map(x => `<div class="${x.classList.contains("grow") ? "g" : ""}"><span>${esc(x.querySelector("span")?.textContent || "")}</span><b>${esc(x.querySelector("b")?.textContent || "")}</b>${x.querySelector("small") ? `<small>${esc(x.querySelector("small").textContent)}</small>` : ""}</div>`).join("")}</div>`; }
   else { head = docHead("التاريخ", todayStr()); meta = `<div class="meta"><div class="w">${esc(repSub())}</div></div>`; }
-  printDoc(docWrap(title, `${head}<div class="ttl"><h1>${esc(title)}</h1></div>${meta}${html}`).replace("</style>", (repTables().some(t => t.rows[0]?.cells.length > 8) ? "@page{size:A4 landscape}" : "") + "</style>"));
+  printDoc(docWrap(title, `${head}<div class="ttl"><h1>${esc(title)}</h1></div>${meta}${html}`).replace("</style>", (V[S.view]?.landscape || repTables().some(t => t.rows[0]?.cells.length > 8) ? "@page{size:A4 landscape;margin:9mm}table{font-size:9.5px}" : "") + "</style>"));
 };
 const cellVal = td => { const t = td.textContent.trim(); if (td.classList.contains("n") && !/^\d{4}-\d{2}-\d{2}/.test(t)) { const neg = /^\(.*\)$/.test(t); const v = parseFloat(t.replace(/[(),\s]/g, "")); if (isFinite(v) && /^[\d(),.\-\s]+$/.test(t)) return neg ? -v : v; if (t === "-") return 0; } return t; };
 ACT.repXls = () => {
