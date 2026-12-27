@@ -52,7 +52,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 ::selection{background:var(--acc-soft)}
 .app{min-height:100%}
 /* ---------- sidebar ---------- */
-.side{position:fixed;top:0;bottom:0;right:0;width:276px;z-index:40;background:var(--side);color:var(--side-ink);padding:16px 12px calc(14px + env(safe-area-inset-bottom,0px));padding-right:max(12px,env(safe-area-inset-right,0px));overflow-y:auto;transform:translateX(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+.side{position:fixed;top:0;bottom:0;right:0;width:276px;z-index:40;background:var(--side-bg,var(--side));color:var(--side-ink);padding:16px 12px calc(14px + env(safe-area-inset-bottom,0px));padding-right:max(12px,env(safe-area-inset-right,0px));overflow-y:auto;transform:translateX(105%);transition:transform .22s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
 .side.show{transform:none;box-shadow:-20px 0 50px rgba(0,0,0,.3)}
 .scrim{position:fixed;inset:0;background:rgba(10,12,20,.42);backdrop-filter:blur(2px);z-index:39}
 body.pinned .side{transform:none;box-shadow:none}
@@ -552,6 +552,27 @@ th.cmp,td.cmp{background:color-mix(in srgb,var(--surface) 92%,var(--ink) 8%)}
 #view.fx .dsec .hb .f{animation:rafGrowX .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 55ms + .25s)}
 #view.fx .mc-b i{animation:rafGrowY .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--j,0) * 35ms + .3s)}
 @media (prefers-reduced-motion: reduce){#view.fx *{animation:none!important}.dsec .dp,.dsec .kpi,.mc{transition:none}.dsec .dp:hover,.dsec .kpi:hover,.mc:hover{transform:none}}
+
+/* sidebar in the header's navy family, a touch lighter, with a faint top glow */
+:root{--side-bg:radial-gradient(120% 40% at 100% 0%,rgba(76,110,160,.22),transparent 60%),linear-gradient(180deg,#22304a 0%,#1d283c 45%,#192232 100%);--side:#1d283c;--side2:#1d283c}
+.side{border-inline-start:1px solid rgba(255,255,255,.06)}
+/* sidebar motion: staggered entrance when opened, groups unfold item by item, gold hover indicator */
+@keyframes rafSideIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.side.anim .brand,.side.anim .home-btn,.side.anim .grp>button,.side.anim .side-foot{animation:rafSideIn .42s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k,0) * 38ms)}
+.grp.just ul li{animation:rafSideIn .32s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--k,0) * 32ms)}
+.grp>button,.home-btn{transition:background .2s,color .2s}
+.grp>button .ico,.home-btn .ico{transition:transform .25s cubic-bezier(.2,.7,.2,1),color .2s,opacity .2s}
+.grp>button:hover .ico,.home-btn:hover .ico{transform:scale(1.12);color:var(--acc-2);opacity:1}
+.grp.open>button{color:#fff}.grp.open>button .ico{color:var(--acc-2);opacity:1}
+.home-btn.on{background:linear-gradient(270deg,rgba(217,182,90,.16),rgba(255,255,255,.04));box-shadow:inset -3px 0 0 var(--acc-2)}.home-btn.on .ico{color:var(--acc-2)}
+.grp li button{position:relative;transition:color .2s,background .25s,padding .25s cubic-bezier(.2,.7,.2,1)}
+.grp li button::before{content:"";position:absolute;right:17.5px;top:50%;width:6px;height:6px;border-radius:50%;background:var(--acc-2);box-shadow:0 0 0 3px rgba(217,182,90,.18);transform:translateY(-50%) scale(0);transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.grp li button:hover{padding-right:27px;color:#fff;background:linear-gradient(270deg,rgba(217,182,90,.10),transparent 85%)}
+.grp li button:hover::before,.grp li button.on::before{transform:translateY(-50%) scale(1)}
+.grp li button.on{padding-right:27px;background:linear-gradient(270deg,rgba(217,182,90,.18),rgba(255,255,255,.03) 85%);box-shadow:none}
+.side-foot .me .av{background:linear-gradient(135deg,var(--acc-2),var(--acc-line));box-shadow:0 0 0 2px rgba(217,182,90,.25)}
+.side-foot button{transition:color .2s,background .2s,padding .25s}.side-foot button:hover{padding-right:18px}
+@media (prefers-reduced-motion: reduce){.side.anim *,.grp.just ul li{animation:none!important}.grp li button,.grp>button .ico,.home-btn .ico{transition:none}}
 /* payroll grid groups */
 .pay-grid tr.grp th{text-align:center;font-weight:700;border-bottom:1px solid var(--line)}.pay-grid th.g-earn,.pay-grid td.g-earn{background:color-mix(in srgb,var(--ok-soft) 45%,transparent)}.pay-grid th.g-ded,.pay-grid td.g-ded{background:color-mix(in srgb,var(--bad-soft) 45%,transparent)}.pay-grid th.g-net,.pay-grid td.g-net{background:var(--acc-soft)}.pay-grid th.g-tax,.pay-grid td.g-tax{background:var(--surface3)}.pay-grid td.nm{white-space:nowrap}.pay-grid th{white-space:normal;min-width:64px;font-size:11.5px}
 </style>
@@ -1162,12 +1183,12 @@ const itemOk = (g, i) => viewOk(i[0]);
 const groupVisible = g => g.items.some(i => itemOk(g, i));
 function renderSide() {
   const s = settings();
-  const both = modOk("fin") && modOk("hr"); const hv = modHome();
+  const both = modOk("fin") && modOk("hr"); const hv = modHome(); const just = S._grpJust; S._grpJust = null; let gk = 2;
   $("#side").innerHTML = `<div class="brand">${SANAD_SVG(52, "#fff")}<div class="co"><img class="logo-chip" src="${MARK}" alt=""><span>${esc(s.company || "الرواف للاستشارات")}</span></div></div>
-  <button class="home-btn ${S.view === hv ? "on" : ""}" data-act="go" data-v="${hv}">${ico("home")}الرئيسية</button>
-  ${NAV.filter(groupVisible).map(g => `<div class="grp ${S.open[g.k] ? "open" : ""}"><button data-act="tgl" data-g="${g.k}">${ico(g.icon)}${esc(g.label)}${ico("chev")}</button>
-  <ul>${g.items.filter(i => itemOk(g, i)).map(([k, l]) => `<li><button class="${S.view === k ? "on" : ""}" data-act="go" data-v="${k}">${esc(l)}</button></li>`).join("")}</ul></div>`).join("")}
-  <div class="side-foot"><div class="me"><span class="av">${esc((S.profile?.name || "؟").trim().charAt(0))}</span><span>${esc(S.profile?.name || "")}</span></div>
+  <button class="home-btn ${S.view === hv ? "on" : ""}" data-act="go" data-v="${hv}" style="--k:1">${ico("home")}الرئيسية</button>
+  ${NAV.filter(groupVisible).map(g => `<div class="grp ${S.open[g.k] ? "open" : ""}${just === g.k ? " just" : ""}"><button data-act="tgl" data-g="${g.k}" style="--k:${gk++}">${ico(g.icon)}${esc(g.label)}${ico("chev")}</button>
+  <ul>${g.items.filter(i => itemOk(g, i)).map(([k, l], j) => `<li style="--k:${j}"><button class="${S.view === k ? "on" : ""}" data-act="go" data-v="${k}">${esc(l)}</button></li>`).join("")}</ul></div>`).join("")}
+  <div class="side-foot" style="--k:${gk}"><div class="me"><span class="av">${esc((S.profile?.name || "؟").trim().charAt(0))}</span><span>${esc(S.profile?.name || "")}</span></div>
   <button data-act="go" data-v="me">حسابي والإعدادات</button><button data-act="pinSide">${prefs().pin ? "إلغاء تثبيت القائمة" : "تثبيت القائمة"}</button><button data-act="logout">تسجيل الخروج</button></div>`;
 }
 function renderWho() { $("#who").innerHTML = `<span>${esc(S.profile?.name || "")}</span><span class="role">${S.profile?.is_admin ? "مدير النظام" : "مستخدم"}</span>`; }
@@ -1259,8 +1280,9 @@ document.addEventListener("change", e => { const el = e.target.closest?.("[data-
 ACT.acLens = btn => { const el = btn.parentElement.querySelector(".accin"); if (!el || el.disabled) return; if (AC.el === el && !acBox().hidden) return acHide(); el.focus(); acShow(el, true, true); };
 ACT.presReload = () => { PRES.saved = null; const v = S.view, p = { ...(S.params || {}), _back: true }; go(v, p); };
 ACT.go = el => go(el.dataset.v, el.dataset.id ? { id: el.dataset.id } : {});
-ACT.tgl = el => { S.open[el.dataset.g] = !S.open[el.dataset.g]; renderSide(); };
-ACT.toggleSide = () => { const s = $("#side"); if (document.body.classList.contains("pinned") && innerWidth > 900) { const p = prefs(); p.pin = false; savePrefs(p); closeSide(); renderSide(); return; } const show = !s.classList.contains("show"); s.classList.toggle("show", show); $("#scrim").hidden = !show; };
+ACT.tgl = el => { S.open[el.dataset.g] = !S.open[el.dataset.g]; if (S.open[el.dataset.g]) S._grpJust = el.dataset.g; renderSide(); };
+const sideAnim = () => { const s = $("#side"); if (!s || matchMedia("(prefers-reduced-motion: reduce)").matches) return; s.classList.remove("anim"); void s.offsetWidth; s.classList.add("anim"); clearTimeout(S._sideT); S._sideT = setTimeout(() => s.classList.remove("anim"), 1200); };
+ACT.toggleSide = () => { const s = $("#side"); if (document.body.classList.contains("pinned") && innerWidth > 900) { const p = prefs(); p.pin = false; savePrefs(p); closeSide(); renderSide(); return; } const show = !s.classList.contains("show"); s.classList.toggle("show", show); if (show) sideAnim(); $("#scrim").hidden = !show; };
 ACT.pinSide = () => { const p = prefs(); p.pin = !p.pin; savePrefs(p); if (!p.pin) closeSide(); renderSide(); };
 ACT.pkSel = el => {
   const inp = document.querySelector(`.pk-in[data-pk-key="${CSS.escape(el.dataset.key)}"]`); if (!inp) return;
@@ -1407,7 +1429,7 @@ async function afterLogin() {
   $("#authRoot").innerHTML = `<div class="loading">جارِ تحميل البيانات…</div>`;
   await loadAll(); await loadUsers(); await wfLoadUsers(); reindex(); subscribe();
   $("#authRoot").hidden = true; $("#authRoot").innerHTML = ""; $("#app").hidden = false;
-  renderWho(); modInit(); const h = (location.hash || "").slice(1); go(V[h] && h !== "home" && h !== "hrHome" ? h : modHome());
+  renderWho(); modInit(); setTimeout(sideAnim, 0); const h = (location.hash || "").slice(1); go(V[h] && h !== "home" && h !== "hrHome" ? h : modHome());
 }
 ACT.logout = async () => { try { await S.sb.auth.signOut(); } catch {} location.hash = ""; location.reload(); };
 
